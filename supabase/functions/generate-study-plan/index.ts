@@ -1,0 +1,203 @@
+import { generateJson } from '../_shared/ai.ts'
+import { requireUser, serviceClient } from '../_shared/auth.ts'
+import { errorResponse, handleOptions, HttpError, json, readJson } from '../_shared/http.ts'
+import { planSchema, planRequestSchema } from '../_shared/schemas.ts'
+import { validateAi } from '../_shared/validate.ts'
+
+const SYSTEM = `You are a JAMB UTME study planner.
+
+Build a realistic 6-week plan from the candidate's assessment data and prerequisite graph.
+
+Hard rules:
+- Return ONLY valid JSON. No markdown.
+- Exactly 6 weeks, weekNumber 1-6.
+- Exactly 7 days per week, and the 42 days must be unique and sequential: dayNumber 1-42.
+- Two sessions on normal days. Day numbers divisible by 7 are mock/review days with exactly one session: sessionType "mock_exam", topicId null.
+- Use only topic IDs and subject IDs supplied in the input.
+- Prioritise prerequisite blockers first, then "needs_work", then "yet_to_learn". Do not schedule "learnt" topics except as short revisions.
+- Balance the candidate's subjects across each week. Do not schedule the same topic twice in the same week.
+- clientKey must be unique and formatted "w{weekNumber}-d{dayNumber}-s{sessionNumber}".
+- durationMinutes must fit the candidate's daily study minutes (2 sessions per day split that budget).
+- objectives are 1-4 concrete actions.
+
+JSON shape:
+{
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "focus": "Foundations and prerequisite repair",
+      "days": [
+        {
+          "dayNumber": 1,
+          "sessions": [
+            {"clientKey":"w1-d1-s1","subjectId":"maths","topicId":"M1","durationMinutes":45,"sessionType":"new_topic","objectives":["..."]},
+            {"clientKey":"w1-d1-s2","subjectId":"english","topicId":"E1","durationMinutes":45,"sessionType":"revision","objectives":["..."]}
+          ]
+        }
+      ]
+    }
+  ]
+}`
+
+function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+Deno.serve(async (req) => {
+  const options = handleOptions(req)
+  if (options) return options
+
+  try {
+    if (req.method !== 'POST') throw new HttpError(405, 'Use POST')
+    const { user } = await requireUser(req)
+    const body = validateAi(planRequestSchema, await readJson(req))
+    const admin = serviceClient()
+
+    const [profileResult, subjectResult, assessmentResult] = await Promise.all([
+      admin.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      admin.from('student_subjects').select('subject_id').eq('user_id', user.id),
+      admin.from('student_assessments').select('*').eq('user_id', user.id),
+    ])
+
+    if (subjectResult.error) throw new HttpError(500, subjectResult.error.message)
+    if (assessmentResult.error) throw new HttpError(500, assessmentResult.error.message)
+
+    const profile = profileResult.data
+    const assessments = assessmentResult.data || []
+    const subjectIds = (subjectResult.data || []).map((row) => row.subject_id)
+    const activeSubjects = subjectIds.length
+      ? subjectIds
+      : ['english', 'maths', 'physics', 'chemistry']
+
+    const [topicResult, prerequisiteResult] = await Promise.all([
+      admin
+        .from('syllabus_topics')
+        .select('id, subject_id, title, section_name, estimated_minutes')
+        .in('subject_id', activeSubjects)
+        .order('subject_id')
+        .order('order_index'),
+      admin
+        .from('topic_prerequisites')
+        .select('topic_id, prerequisite_topic_id, importance'),
+    ])
+
+    if (topicResult.error) throw new HttpError(500, topicResult.error.message)
+    if (!topicResult.data?.length) {
+      throw new HttpError(400, 'No syllabus topics found. Seed the syllabus first.')
+    }
+
+    const assessmentByTopic = new Map(assessments.map((row) => [row.topic_id, row]))
+    const topicIds = new Set(topicResult.data.map((topic) => topic.id))
+    const prerequisites = (prerequisiteResult.data || []).filter(
+      (edge) => topicIds.has(edge.topic_id) && topicIds.has(edge.prerequisite_topic_id),
+    )
+
+    const dailyMinutes =
+      body.dailyMinutes ?? Math.round(Number(profile?.daily_study_hours ?? 2.5) * 60)
+    const startDate = body.startDate || new Date().toISOString().slice(0, 10)
+
+    const context = {
+      candidate: {
+        dailyMinutes,
+        targetScore: profile?.target_score ?? 300,
+        targetCourse: profile?.target_course || 'Not provided',
+        startDate,
+      },
+      subjects: activeSubjects,
+      topics: topicResult.data.map((topic) => {
+        const assessment = assessmentByTopic.get(topic.id)
+        return {
+          id: topic.id,
+          subjectId: topic.subject_id,
+          title: topic.title,
+          section: topic.section_name,
+          estimatedMinutes: topic.estimated_minutes,
+          status: assessment?.status ?? 'untriaged',
+          mastery: assessment?.mastery_score ?? 0,
+        }
+      }),
+      prerequisites,
+    }
+
+    const ai = await generateJson({
+      system: SYSTEM,
+      user: JSON.stringify(context),
+      temperature: 0.3,
+      maxTokens: 9000,
+    })
+    const plan = validateAi(planSchema, ai.data)
+
+    await admin
+      .from('study_plans')
+      .update({ is_active: false })
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+
+    const { data: planRow, error: planError } = await admin
+      .from('study_plans')
+      .insert({
+        user_id: user.id,
+        start_date: startDate,
+        end_date: addDays(startDate, 41),
+        daily_allocated_minutes: dailyMinutes,
+        is_active: true,
+      })
+      .select('id')
+      .single()
+
+    if (planError || !planRow) {
+      throw new HttpError(500, planError?.message || 'Could not create study plan')
+    }
+
+    const rows = []
+    for (const week of plan.weeks) {
+      for (const day of week.days) {
+        const scheduledDate = addDays(startDate, day.dayNumber - 1)
+        day.sessions.forEach((session, index) => {
+          const subjectId = activeSubjects.includes(session.subjectId)
+            ? session.subjectId
+            : activeSubjects[0]
+          const topicId = session.topicId && topicIds.has(session.topicId) ? session.topicId : null
+
+          rows.push({
+            plan_id: planRow.id,
+            user_id: user.id,
+            client_key: session.clientKey || `w${week.weekNumber}-d${day.dayNumber}-s${index + 1}`,
+            week_number: week.weekNumber,
+            day_number: day.dayNumber,
+            scheduled_date: scheduledDate,
+            subject_id: subjectId,
+            topic_id: topicId,
+            duration_minutes: session.durationMinutes,
+            session_type: session.sessionType,
+            status: 'pending',
+            target_questions: session.sessionType === 'mock_exam' ? 60 : 25,
+            learning_objectives: session.objectives,
+          })
+        })
+      }
+    }
+
+    const { error: sessionError } = await admin
+      .from('study_sessions')
+      .upsert(rows, { onConflict: 'user_id,client_key' })
+
+    if (sessionError) throw new HttpError(500, sessionError.message)
+
+    return json({
+      plan: {
+        id: planRow.id,
+        startDate,
+        endDate: addDays(startDate, 41),
+        dailyMinutes,
+        weeks: plan.weeks,
+      },
+      provider: ai.provider,
+      model: ai.model,
+    })
+  } catch (error) {
+    return errorResponse(error)
+  }
+})
