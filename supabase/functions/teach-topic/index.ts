@@ -31,6 +31,7 @@ JSON shape:
 }
 
 Rhymes & cramming lines should be study-muscle memory for an actual JAMB question: short, rhythmic, one-line per key point, with a mnemonic hook, a figure of speech, or a pun. At most 6 lines per rhyme. Use only words and concepts from the official syllabus. Do NOT pretend they are real or invented past questions.
+`
 
 interface LessonRow {
   topic_id: string

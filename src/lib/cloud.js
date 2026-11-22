@@ -99,6 +99,20 @@ export async function signUpWithPassword(email, password, fullName) {
   return data
 }
 
+export async function signInWithGoogle() {
+  const supabase = await getSupabase()
+  if (!supabase) throw new Error('Cloud sync is not configured.')
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      scopes: 'openid email profile',
+    },
+  })
+  if (error) throw friendly(error, 'Google sign-in failed.')
+  return data
+}
+
 export async function signOutCloud() {
   const supabase = await getSupabase()
   if (!supabase) return

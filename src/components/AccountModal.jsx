@@ -32,45 +32,31 @@ export default function AccountModal({
   cloudStatus,
   cloudError,
   lastSyncedAt,
-  signIn,
-  signUp,
+  signInWithGoogle,
   signOut,
   syncNow,
   deleteCloudBackup,
 }) {
-  const [mode, setMode] = useState('signin')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!open) {
-      setPassword('')
       setMessage(null)
       setConfirmDelete(false)
     }
   }, [open])
 
-  const submit = async (event) => {
-    event.preventDefault()
+  const googleSignIn = async () => {
     setBusy(true)
     setMessage(null)
     try {
-      if (mode === 'signin') {
-        await signIn(email, password)
+      const user = await signInWithGoogle()
+      if (user) {
         onClose()
       } else {
-        const result = await signUp(email, password, fullName)
-        if (result.needsConfirmation) {
-          setMessage(
-            'Account created. Check your email for the confirmation link, then sign in here.',
-          )
-        } else {
-          onClose()
-        }
+        setMessage('Google sign-in did not return a user.')
       }
     } catch (error) {
       setMessage(error.message || 'Something went wrong.')
@@ -191,95 +177,27 @@ export default function AccountModal({
         )}
 
         {cloudConfigured && !authUser && (
-          <>
+          <div className="space-y-4">
             <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3 text-[11px] text-indigo-200">
-              An account unlocks the AI diagnostic, AI lessons, the 42-day AI study plan and
-              hard AI practice drills. AI calls are authenticated and run on Supabase, so
-              provider keys and answer keys never reach this device.
+              Sign in with Google to unlock the AI diagnostic, AI lessons, the 42-day AI
+              study plan and hard AI practice drills. AI calls are authenticated and run on
+              Supabase, so provider keys and answer keys never reach this device.
             </div>
 
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1 border border-slate-800">
-              {['signin', 'signup'].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => {
-                    setMode(value)
-                    setMessage(null)
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-                    mode === value
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {value === 'signin' ? 'Sign in' : 'Create account'}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={submit} className="space-y-3">
-              {mode === 'signup' && (
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Full name
-                  </label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    placeholder="Ada Okafor"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-              )}
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="At least 6 characters"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition"
-              >
-                {busy
-                  ? 'Please wait…'
-                  : mode === 'signin'
-                    ? 'Sign in & sync'
-                    : 'Create account'}
-              </button>
-            </form>
+            <button
+              type="button"
+              onClick={googleSignIn}
+              disabled={busy}
+              className="w-full rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition"
+            >
+              {busy ? 'Redirecting to Google…' : 'Sign in with Google'}
+            </button>
 
             <p className="text-[10px] leading-relaxed text-slate-500">
-              Use the same email on another phone or laptop to continue your plan. Your
-              progress is private to your account.
+              Your plan and assessment data are saved locally and synced to the cloud —
+              the same data continues on another phone or laptop.
             </p>
-          </>
+          </div>
         )}
 
         {(message || cloudError) && (

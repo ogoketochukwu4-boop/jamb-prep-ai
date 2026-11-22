@@ -25,6 +25,7 @@ import {
   deleteCloudData,
   fetchCloudSnapshot,
   getCurrentSession,
+  signInWithGoogle,
   makeSnapshot,
   mergeSnapshots,
   onAuthChange,
@@ -273,6 +274,24 @@ export function StoreProvider({ children }) {
     [syncFromCloud],
   )
 
+  const signInWithGoogleUser = useCallback(async () => {
+    await signInWithGoogle()
+    // The OAuth redirect brings the user back with a session; wait briefly for
+    // Supabase to restore it, then sync.
+    const deadline = Date.now() + 3000
+    let user = authUserRef.current
+    while (!user && Date.now() < deadline) {
+      user = await getCurrentSession()
+      if (!user) await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    if (user) {
+      authUserRef.current = user
+      setAuthUser(user)
+      await syncFromCloud(user)
+    }
+    return user
+  }, [syncFromCloud])
+
   const signOut = useCallback(async () => {
     await signOutCloud()
     authUserRef.current = null
@@ -460,6 +479,7 @@ export function StoreProvider({ children }) {
     lastSyncedAt,
     signIn,
     signUp,
+    signInWithGoogle: signInWithGoogleUser,
     signOut,
     syncNow,
     deleteCloudBackup,

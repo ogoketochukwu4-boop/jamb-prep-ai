@@ -34,6 +34,7 @@ function Shell() {
     lastSyncedAt,
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     syncNow,
     deleteCloudBackup,
@@ -181,8 +182,7 @@ function Shell() {
         cloudStatus={cloudStatus}
         cloudError={cloudError}
         lastSyncedAt={lastSyncedAt}
-        signIn={signIn}
-        signUp={signUp}
+        signInWithGoogle={signInWithGoogle}
         signOut={signOut}
         syncNow={syncNow}
         deleteCloudBackup={deleteCloudBackup}
