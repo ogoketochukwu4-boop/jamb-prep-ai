@@ -114,8 +114,8 @@ export default function AccountModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Account & Cloud Sync"
-      subtitle="Keep your progress on every device"
+      title="Account, AI & Cloud Sync"
+      subtitle="Sign in for AI coaching and multi-device backup"
     >
       <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
         <div className="flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5">
@@ -192,6 +192,12 @@ export default function AccountModal({
 
         {cloudConfigured && !authUser && (
           <>
+            <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3 text-[11px] text-indigo-200">
+              An account unlocks the AI diagnostic, AI lessons, the 42-day AI study plan and
+              hard AI practice drills. AI calls are authenticated and run on Supabase, so
+              provider keys and answer keys never reach this device.
+            </div>
+
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1 border border-slate-800">
               {['signin', 'signup'].map((value) => (
                 <button

@@ -15,11 +15,11 @@ export const analysisSchema = z.object({
     .array(
       z.object({
         id: z.string().max(80),
-        name: z.string().max(200),
+        name: z.string().max(400),
         subjectId: z.string(),
         severity: z.enum(['low', 'moderate', 'critical']),
         topicIds: z.array(z.string()).max(60),
-        advice: z.string().max(1500),
+        advice: z.string().max(2500),
       }),
     )
     .max(12),
@@ -37,10 +37,29 @@ export const analysisSchema = z.object({
       z.object({
         topicId: z.string(),
         priority: z.enum(['urgent', 'high', 'normal']),
-        action: z.string().max(600),
+        action: z.string().max(1500),
       }),
     )
     .max(40),
+})
+
+/**
+ * Compact AI plan brief. Asking a model for 84 fully written sessions is slow
+ * and unreliable on free tiers, so the model only chooses weekly priorities;
+ * the server expands them into the full 42-day schedule.
+ */
+export const compactPlanSchema = z.object({
+  summary: z.string().max(1500).optional().default(''),
+  weeks: z
+    .array(
+      z.object({
+        weekNumber: z.number().int().min(1).max(6),
+        focus: z.string().min(3).max(300),
+        topicIds: z.array(z.string()).min(1).max(10),
+        reviewTopicIds: z.array(z.string()).max(6).default([]),
+      }),
+    )
+    .length(6),
 })
 
 export const planSchema = z.object({

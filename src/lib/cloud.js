@@ -1,7 +1,11 @@
 const env = import.meta.env || {}
-const SUPABASE_URL = env.VITE_SUPABASE_URL || ''
-const SUPABASE_KEY =
+export const SUPABASE_URL = env.VITE_SUPABASE_URL || ''
+export const SUPABASE_KEY =
   env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
+// The Functions gateway historically required a JWT in the apikey header. A
+// publishable key is not a JWT, so allow a dedicated key for edge functions.
+export const SUPABASE_FUNCTIONS_KEY =
+  env.VITE_SUPABASE_FUNCTIONS_KEY || SUPABASE_KEY
 
 export const cloudConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY)
 
@@ -141,6 +145,95 @@ export async function deleteCloudData(userId) {
     .delete()
     .eq('user_id', userId)
   if (error) throw friendly(error, 'Could not delete your cloud backup.')
+}
+
+/**
+ * Mirrors the candidate's four subjects and topic assessments into Supabase so
+ * the authenticated AI functions can read the same data the candidate sees.
+ * Safe to call repeatedly; failures throw so screens can report them.
+ */
+export async function syncStudyContext({ userId, settings, subjectIds, states }) {
+  const supabase = await getSupabase()
+  if (!supabase) throw new Error('Cloud sync is not configured.')
+  if (!userId) throw new Error('Sign in to use AI features.')
+
+  const hours = Number(settings?.dailyStudyHours)
+  const profile = {
+    id: userId,
+    full_name: (settings?.name || 'Candidate').trim() || 'Candidate',
+    target_score: Math.min(400, Math.max(0, Number(settings?.targetScore) || 300)),
+    target_course: settings?.targetCourse || '',
+    target_institution: settings?.targetInstitution || '',
+    daily_study_hours: Number.isFinite(hours)
+      ? Math.min(16, Math.max(0.5, hours))
+      : 2.5,
+    exam_date: isoDate(settings?.examDate),
+    start_date: isoDate(settings?.startDate),
+    onboarded: Boolean(settings?.onboarded),
+  }
+
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .upsert(profile, { onConflict: 'id' })
+  if (profileError) throw friendly(profileError, 'Could not sync your profile.')
+
+  const subjects = [...new Set(subjectIds || [])].slice(0, 4)
+  if (subjects.length) {
+    const { error: clearSubjectsError } = await supabase
+      .from('student_subjects')
+      .delete()
+      .eq('user_id', userId)
+    if (clearSubjectsError) {
+      throw friendly(clearSubjectsError, 'Could not sync your subjects.')
+    }
+
+    const { error: subjectError } = await supabase
+      .from('student_subjects')
+      .insert(
+        subjects.map((subjectId) => ({
+          user_id: userId,
+          subject_id: subjectId,
+          is_compulsory: subjectId === 'english',
+        })),
+      )
+    if (subjectError) throw friendly(subjectError, 'Could not sync your subjects.')
+  }
+
+  const rows = Object.values(states || {})
+    .filter(
+      (state) =>
+        state && state.status && state.status !== 'untriaged' && state.topicId,
+    )
+    .map((state) => ({
+      user_id: userId,
+      topic_id: state.topicId,
+      status: state.status,
+      mastery_score:
+        state.status === 'learnt' ? 88 : state.status === 'needs_work' ? 45 : 12,
+      updated_at: new Date(state.updatedAt || Date.now()).toISOString(),
+    }))
+
+  const { error: clearAssessmentsError } = await supabase
+    .from('student_assessments')
+    .delete()
+    .eq('user_id', userId)
+  if (clearAssessmentsError) {
+    throw friendly(clearAssessmentsError, 'Could not sync your topic assessments.')
+  }
+
+  for (let index = 0; index < rows.length; index += 100) {
+    const chunk = rows.slice(index, index + 100)
+    const { error } = await supabase.from('student_assessments').insert(chunk)
+    if (error) throw friendly(error, 'Could not sync your topic assessments.')
+  }
+
+  return { subjects: subjects.length, assessments: rows.length }
+}
+
+function isoDate(value) {
+  if (!value) return null
+  const text = String(value).slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null
 }
 
 export function makeSnapshot({ settings, states, sessions, mocks }) {

@@ -16,7 +16,7 @@ const DEFAULT_MODELS: Record<AiProvider, string> = {
   gemini: 'gemini-2.5-pro',
   // Works on OpenRouter's free tier. Override with AI_MODEL once paid credits
   // are available, e.g. openai/gpt-4.1 or anthropic/claude-sonnet-4.6.
-  openrouter: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+  openrouter: 'nvidia/nemotron-3.5-lightning:free',
 }
 
 const SECRET_NAMES: Record<AiProvider, string> = {
@@ -75,12 +75,37 @@ function errorText(text: string): string {
   return text.replace(/\s+/g, ' ').slice(0, 500)
 }
 
-async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  })
+async function postJson(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  timeoutOverrideMs?: number,
+): Promise<unknown> {
+  // Never let a stalled provider hold the edge function open indefinitely.
+  const timeoutMs =
+    timeoutOverrideMs ?? Number(Deno.env.get('AI_TIMEOUT_MS') || 100000)
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch (error) {
+    const name = (error as { name?: string })?.name || ''
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      throw new HttpError(
+        504,
+        `AI provider timed out after ${Math.round(timeoutMs / 1000)}s. Try again or use a faster model.`,
+      )
+    }
+    throw new HttpError(
+      502,
+      `Could not reach the AI provider: ${error instanceof Error ? error.message : 'network error'}`,
+    )
+  }
+
   if (!response.ok) {
     const text = await response.text()
     throw new HttpError(502, `AI provider returned ${response.status}: ${errorText(text)}`)
@@ -99,6 +124,8 @@ function openAiCompatible(
     maxTokens?: number
     jsonMode?: boolean
     headers?: Record<string, string>
+    timeoutMs?: number
+    reasoning?: Record<string, unknown>
   } = {},
 ): Promise<unknown> {
   const body: Record<string, unknown> = {
@@ -113,11 +140,15 @@ function openAiCompatible(
   if (options.jsonMode !== false) {
     body.response_format = { type: 'json_object' }
   }
+  if (options.reasoning) {
+    body.reasoning = options.reasoning
+  }
 
   return postJson(
     `${baseUrl.replace(/\/$/, '')}/chat/completions`,
     { Authorization: `Bearer ${apiKey}`, ...(options.headers || {}) },
     body,
+    options.timeoutMs,
   )
 }
 
@@ -163,11 +194,73 @@ export async function generateJson(options: {
   user: string
   temperature?: number
   maxTokens?: number
+  /** Override the model, e.g. a faster model for long structured outputs. */
+  model?: string
+  /** Per-provider-call timeout, so a model fallback stays within the wall clock. */
+  timeoutMs?: number
+  /** Override the reasoning config, e.g. disable reasoning for JSON output. */
+  reasoning?: Record<string, unknown>
 }): Promise<AiResult> {
   const provider = resolveProvider()
-  const model = Deno.env.get('AI_MODEL') || DEFAULT_MODELS[provider]
+  const model =
+    options.model || Deno.env.get('AI_MODEL') || DEFAULT_MODELS[provider]
   const temperature = options.temperature ?? 0.2
   let rawText = ''
+
+  if (provider === 'openrouter') {
+    const key = await resolveKey(provider)
+    const configuredFallbacks = (
+      Deno.env.get('AI_FALLBACK_MODELS') ||
+      'particle-ai/particle-1:free'
+    )
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+    const candidates = [...new Set([model, ...configuredFallbacks])].slice(0, 2)
+    // Free reasoning models burn their whole token budget on hidden chain of
+    // thought and return empty content. Suppressing reasoning by default
+    // keeps JSON-producing calls fast and complete.
+    const reasoning = options.reasoning ?? { enabled: false, effort: 'none' }
+
+    let lastError: unknown = null
+    for (const candidate of candidates) {
+      try {
+        const body = await openAiCompatible(
+          'https://openrouter.ai/api/v1',
+          key,
+          candidate,
+          options.system,
+          options.user,
+          temperature,
+          {
+            maxTokens: options.maxTokens ?? 4096,
+            jsonMode: false,
+            timeoutMs: options.timeoutMs,
+            reasoning,
+            headers: {
+              'HTTP-Referer': Deno.env.get('APP_URL') || 'https://jamb-prep.ai',
+              'X-Title': 'JAMB Prep AI',
+            },
+          },
+        )
+        const text = contentFromOpenAi(body)
+        // Parse inside the loop: a truncated or malformed answer from one
+        // model should try the fallback rather than fail the request.
+        const data = extractJson(text)
+        return { data, provider, model: candidate, rawText: text }
+      } catch (error) {
+        lastError = error
+        console.error(
+          `OpenRouter model ${candidate} failed:`,
+          error instanceof Error ? error.message : error,
+        )
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new HttpError(502, 'All configured AI models failed.')
+  }
 
   if (provider === 'openai') {
     const key = await resolveKey(provider)
@@ -178,26 +271,7 @@ export async function generateJson(options: {
       options.system,
       options.user,
       temperature,
-      { maxTokens: options.maxTokens },
-    )
-    rawText = contentFromOpenAi(body)
-  } else if (provider === 'openrouter') {
-    const key = await resolveKey(provider)
-    const body = await openAiCompatible(
-      'https://openrouter.ai/api/v1',
-      key,
-      model,
-      options.system,
-      options.user,
-      temperature,
-      {
-        maxTokens: options.maxTokens ?? 4096,
-        jsonMode: false,
-        headers: {
-          'HTTP-Referer': Deno.env.get('APP_URL') || 'https://jamb-prep.ai',
-          'X-Title': 'JAMB Prep AI',
-        },
-      },
+      { maxTokens: options.maxTokens, timeoutMs: options.timeoutMs },
     )
     rawText = contentFromOpenAi(body)
   } else if (provider === 'anthropic') {
@@ -212,6 +286,7 @@ export async function generateJson(options: {
         system: options.system,
         messages: [{ role: 'user', content: options.user }],
       },
+      options.timeoutMs,
     )
     const value = body as { content?: Array<{ type?: string; text?: string }> }
     rawText = (value.content || [])
@@ -229,6 +304,7 @@ export async function generateJson(options: {
         contents: [{ role: 'user', parts: [{ text: options.user }] }],
         generationConfig: { temperature, responseMimeType: 'application/json' },
       },
+      options.timeoutMs,
     )
     const value = body as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>

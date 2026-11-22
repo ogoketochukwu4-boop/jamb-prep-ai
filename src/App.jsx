@@ -116,6 +116,7 @@ function Shell() {
                 setSelectedLessonTopicId(topicId)
                 setCurrentView('learning')
               }}
+              onOpenAccount={() => setAccountOpen(true)}
             />
           )}
 
@@ -125,11 +126,15 @@ function Shell() {
                 setSelectedLessonTopicId(topicId)
                 setCurrentView('learning')
               }}
+              onOpenAccount={() => setAccountOpen(true)}
             />
           )}
 
           {currentView === 'learning' && (
-            <TopicLearningCentre initialTopicId={selectedLessonTopicId} />
+            <TopicLearningCentre
+              initialTopicId={selectedLessonTopicId}
+              onOpenAccount={() => setAccountOpen(true)}
+            />
           )}
 
           {currentView === 'cbt' && (

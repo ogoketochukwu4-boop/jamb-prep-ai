@@ -1,41 +1,28 @@
 import { generateJson } from '../_shared/ai.ts'
 import { requireUser, serviceClient } from '../_shared/auth.ts'
 import { errorResponse, handleOptions, HttpError, json, readJson } from '../_shared/http.ts'
-import { planSchema, planRequestSchema } from '../_shared/schemas.ts'
+import { compactPlanSchema, planRequestSchema } from '../_shared/schemas.ts'
 import { validateAi } from '../_shared/validate.ts'
 
 const SYSTEM = `You are a JAMB UTME study planner.
 
-Build a realistic 6-week plan from the candidate's assessment data and prerequisite graph.
+Choose the weekly priorities for a 6-week programme from the candidate's assessment data and prerequisite graph. The server expands your brief into the full 42-day timetable, so you only return priorities.
 
 Hard rules:
 - Return ONLY valid JSON. No markdown.
 - Exactly 6 weeks, weekNumber 1-6.
-- Exactly 7 days per week, and the 42 days must be unique and sequential: dayNumber 1-42.
-- Two sessions on normal days. Day numbers divisible by 7 are mock/review days with exactly one session: sessionType "mock_exam", topicId null.
-- Use only topic IDs and subject IDs supplied in the input.
-- Prioritise prerequisite blockers first, then "needs_work", then "yet_to_learn". Do not schedule "learnt" topics except as short revisions.
-- Balance the candidate's subjects across each week. Do not schedule the same topic twice in the same week.
-- clientKey must be unique and formatted "w{weekNumber}-d{dayNumber}-s{sessionNumber}".
-- durationMinutes must fit the candidate's daily study minutes (2 sessions per day split that budget).
-- objectives are 1-4 concrete actions.
+- For each week, "topicIds" lists 6-10 topic IDs in study order. Use only supplied topic IDs.
+- "reviewTopicIds" lists 0-4 already-learnt topic IDs for short revision.
+- Never repeat a topic ID in the same week. Avoid repeating across weeks unless it is a prerequisite that genuinely needs two passes.
+- Prioritise prerequisite blockers first, then "needs_work", then "yet_to_learn". Balance the candidate's four subjects every week.
+- "focus" is a short, concrete theme for the week (max 140 characters).
+- "summary" is 2-3 sentences explaining the sequencing strategy.
 
 JSON shape:
 {
+  "summary": "...",
   "weeks": [
-    {
-      "weekNumber": 1,
-      "focus": "Foundations and prerequisite repair",
-      "days": [
-        {
-          "dayNumber": 1,
-          "sessions": [
-            {"clientKey":"w1-d1-s1","subjectId":"maths","topicId":"M1","durationMinutes":45,"sessionType":"new_topic","objectives":["..."]},
-            {"clientKey":"w1-d1-s2","subjectId":"english","topicId":"E1","durationMinutes":45,"sessionType":"revision","objectives":["..."]}
-          ]
-        }
-      ]
-    }
+    {"weekNumber":1,"focus":"Prerequisite repair: mole concept and algebra","topicIds":["M1","C2","C4","E1","P1"],"reviewTopicIds":["C1"]}
   ]
 }`
 
@@ -43,6 +30,82 @@ function addDays(isoDate: string, days: number): string {
   const date = new Date(`${isoDate}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
+}
+
+interface TopicLite {
+  id: string
+  subject_id: string
+  title: string
+}
+interface AssessmentLite {
+  topic_id: string
+  status: string
+}
+interface PrerequisiteLite {
+  topic_id: string
+  prerequisite_topic_id: string
+}
+
+/**
+ * Deterministic weekly brief used if every AI model fails. Prerequisite
+ * blockers and shaky topics are scheduled first, then the rest of the
+ * syllabus. The expansion below turns it into the same 42-day plan shape.
+ */
+function deterministicBrief(
+  topics: TopicLite[],
+  assessments: AssessmentLite[],
+  prerequisites: PrerequisiteLite[],
+) {
+  const statusByTopic = new Map(assessments.map((row) => [row.topic_id, row.status]))
+  const statusOf = (topicId: string) => statusByTopic.get(topicId) || 'untriaged'
+  const blockers = new Set(
+    prerequisites
+      .filter(
+        (edge) =>
+          statusOf(edge.prerequisite_topic_id) !== 'learnt' &&
+          statusOf(edge.topic_id) !== 'learnt',
+      )
+      .map((edge) => edge.prerequisite_topic_id),
+  )
+
+  const rank = (topic: TopicLite) => {
+    if (blockers.has(topic.id)) return 0
+    const status = statusOf(topic.id)
+    if (status === 'needs_work') return 1
+    if (status === 'learnt') return 3
+    return 2
+  }
+
+  const ordered = [...topics].sort((a, b) => rank(a) - rank(b))
+  const pool = ordered.length ? ordered : topics
+  const focuses = [
+    'Prerequisite repair and foundational gaps',
+    'Core syllabus coverage across all four subjects',
+    'Calculation-heavy topics and applied practice',
+    'High-yield revision and past-question drills',
+    'Mock examinations and weak-area repair',
+    'Final sprint: timing, accuracy and confidence',
+  ]
+
+  const weeks = Array.from({ length: 6 }, (_, weekIndex) => {
+    const topicIds: string[] = []
+    for (let slot = 0; slot < 8; slot += 1) {
+      const topic = pool[(weekIndex * 8 + slot) % pool.length]
+      if (topic && !topicIds.includes(topic.id)) topicIds.push(topic.id)
+    }
+    return {
+      weekNumber: weekIndex + 1,
+      focus: focuses[weekIndex],
+      topicIds,
+      reviewTopicIds: [],
+    }
+  })
+
+  return {
+    summary:
+      'A prerequisite-first six-week sequence built from your assessment data. Repair blockers first, then cover the remaining syllabus and finish with timed mocks.',
+    weeks,
+  }
 }
 
 Deno.serve(async (req) => {
@@ -121,13 +184,120 @@ Deno.serve(async (req) => {
       prerequisites,
     }
 
-    const ai = await generateJson({
-      system: SYSTEM,
-      user: JSON.stringify(context),
-      temperature: 0.3,
-      maxTokens: 9000,
-    })
-    const plan = validateAi(planSchema, ai.data)
+    let brief
+    let provider = 'deterministic'
+    let model = 'rule-based-fallback'
+    try {
+      const ai = await generateJson({
+        system: SYSTEM,
+        user: JSON.stringify(context),
+        temperature: 0.25,
+        maxTokens: 2200,
+        timeoutMs: 55000,
+        model:
+          Deno.env.get('AI_FAST_MODEL') || 'nvidia/nemotron-3.5-lightning:free',
+      })
+      brief = validateAi(compactPlanSchema, ai.data)
+      provider = ai.provider
+      model = ai.model
+    } catch (error) {
+      console.error(
+        'AI planner failed; using deterministic brief:',
+        error instanceof Error ? error.message : error,
+      )
+      brief = deterministicBrief(
+        topicResult.data as TopicLite[],
+        assessments as AssessmentLite[],
+        prerequisites as PrerequisiteLite[],
+      )
+    }
+
+    // Expand the model's priority brief into a full, deterministic timetable.
+    // The AI decides what to study and in what order; the server owns the
+    // 42-day structure so the result is always complete and consistent.
+    const topicById = new Map(topicResult.data.map((topic) => [topic.id, topic]))
+    const statusByTopic = new Map(assessments.map((row) => [row.topic_id, row.status]))
+    const fallbackTopics = topicResult.data.slice(0, 12)
+
+    const sessionMinutes = Math.max(15, Math.min(120, Math.round(dailyMinutes / 2)))
+    const mockMinutes = Math.min(240, Math.max(60, dailyMinutes))
+
+    const plan = {
+      weeks: brief.weeks.map((week) => {
+        const picked: Array<{ topicId: string; sessionType: string }> = []
+        for (const id of [...week.topicIds, ...(week.reviewTopicIds || [])]) {
+          const topic = topicById.get(id)
+          if (!topic || picked.some((entry) => entry.topicId === id)) continue
+          const status = statusByTopic.get(id) || 'untriaged'
+          picked.push({
+            topicId: id,
+            sessionType:
+              status === 'needs_work'
+                ? 'practice_drill'
+                : status === 'learnt'
+                  ? 'revision'
+                  : 'new_topic',
+          })
+        }
+
+        const pool = picked.length
+          ? picked
+          : fallbackTopics.map((topic) => ({
+              topicId: topic.id,
+              sessionType: 'new_topic',
+            }))
+        const ordered = Array.from({ length: 12 }, (_, index) =>
+          pool[index % pool.length],
+        )
+
+        const days = Array.from({ length: 7 }, (_, dayIndex) => {
+          const dayNumber = dayIndex + 1
+          if (dayNumber === 7) {
+            return {
+              dayNumber,
+              sessions: [
+                {
+                  clientKey: `w${week.weekNumber}-d${dayNumber}-s1`,
+                  subjectId: activeSubjects[0],
+                  topicId: null,
+                  durationMinutes: mockMinutes,
+                  sessionType: 'mock_exam',
+                  objectives: [
+                    'Sit a timed full UTME CBT mock under exam conditions',
+                    'Review every wrong answer before the next week',
+                  ],
+                },
+              ],
+            }
+          }
+
+          return {
+            dayNumber,
+            sessions: [0, 1].map((slot) => {
+              const entry = ordered[(dayNumber - 1) * 2 + slot]
+              const topic = topicById.get(entry.topicId) || fallbackTopics[0]
+              return {
+                clientKey: `w${week.weekNumber}-d${dayNumber}-s${slot + 1}`,
+                subjectId: topic.subject_id,
+                topicId: topic.id,
+                durationMinutes: sessionMinutes,
+                sessionType: entry.sessionType,
+                objectives: [
+                  `Study: ${topic.title}`,
+                  `Solve 20 UTME questions on ${topic.title}`,
+                ],
+              }
+            }),
+          }
+        })
+
+        return {
+          weekNumber: week.weekNumber,
+          focus: week.focus,
+          days,
+        }
+      }),
+    }
 
     await admin
       .from('study_plans')
@@ -192,10 +362,11 @@ Deno.serve(async (req) => {
         startDate,
         endDate: addDays(startDate, 41),
         dailyMinutes,
+        summary: brief.summary,
         weeks: plan.weeks,
       },
-      provider: ai.provider,
-      model: ai.model,
+      provider,
+      model,
     })
   } catch (error) {
     return errorResponse(error)

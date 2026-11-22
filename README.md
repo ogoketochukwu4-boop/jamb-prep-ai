@@ -15,12 +15,21 @@ Vite, Tailwind CSS v4 and Supabase.
   database trigger.
 - **Server-side CBT grading**: mock exams are issued by an RPC, answers are graded
   in Postgres, and `correct_option` / `explanation` are never exposed to the client.
-- **AI engine** behind authenticated Supabase Edge Functions:
-  - `analyze-knowledge` — prerequisite-aware gap diagnosis
-  - `generate-study-plan` — 6-week, 42-day plan with mock/review days
-  - `teach-topic` — syllabus-aligned lesson, cached in `topic_lessons`
-  - `generate-questions` — hard JAMB-style items with a second-pass moderation call
-  - `health` — provider/model/secret status
+- **AI engine** behind authenticated Supabase Edge Functions, wired into the app:
+  - **AI Diagnostic** screen — `analyze-knowledge` returns a prerequisite-aware
+    diagnosis, weak-subject verdicts, gap clusters and an ordered study queue.
+  - **Study Planner** — `generate-study-plan` builds a 6-week, 42-day plan with
+    mock/review days. Switch between the local algorithm and the AI plan.
+  - **Topic Learning Centre** — `teach-topic` writes a syllabus-aligned lesson
+    (cached in `topic_lessons` and on the device), and `generate-questions`
+    produces hard practice items that a second moderation call re-solves.
+  - `health` — provider/model/secret status.
+
+  AI calls require a signed-in account. The app mirrors the candidate's four
+  subjects and topic assessments into Supabase before diagnosis and planning, so
+  the server analyses the same data the candidate sees. Offline use is unchanged:
+  the local diagnostic, planner, curated lessons and CBT still work without an
+  account.
 - **Cloud sync**: optional email/password account syncs one owner-scoped snapshot
   per candidate. The Supabase SDK is lazy-loaded, so offline-only users do not
   download it.
@@ -91,6 +100,8 @@ supabase functions deploy health analyze-knowledge generate-study-plan teach-top
 
 ## Vercel
 
+Production URL: **https://jamb-prep-ai.vercel.app**
+
 Set these environment variables in the Vercel project (Production and Preview):
 
 | Name | Value |
@@ -101,8 +112,14 @@ Set these environment variables in the Vercel project (Production and Preview):
 Build command `npm run build`, output directory `dist`.
 
 After the first deploy, add the Vercel domain to **Supabase → Authentication → URL
-Configuration** (Site URL and Redirect URLs). Email confirmation links use the
-deployed origin, so this step is required for sign-up to work in production.
+Configuration** (Site URL and Redirect URLs):
+
+- Site URL: `https://jamb-prep-ai.vercel.app`
+- Redirect URL: `https://jamb-prep-ai.vercel.app`
+
+Email confirmation links use the deployed origin, so this step is required for
+sign-up to work in production. AI features also require a signed-in account
+because every Edge Function validates the caller's JWT.
 
 ## Data generation
 

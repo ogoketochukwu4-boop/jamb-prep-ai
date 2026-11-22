@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { useStore } from '../state/useStore.jsx'
 import { analyzeStudentKnowledge } from '../lib/aiAnalysis.js'
+import { runDiagnosis } from '../lib/aiClient.js'
+import { syncStudyContext } from '../lib/cloud.js'
+import { FULL_TOPIC_MAP } from '../data/fullSyllabus.js'
 import {
   IconBrain,
   IconCheckCircle,
@@ -11,13 +14,56 @@ import {
   IconTarget,
 } from '../components/Icons.jsx'
 
-export default function AIDiagnostic({ onNavigateToSyllabus, onOpenLesson }) {
-  const { activeSubjects, states } = useStore()
+const SEVERITY_STYLE = {
+  critical: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+  moderate: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  low: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+}
+
+export default function AIDiagnostic({
+  onNavigateToSyllabus,
+  onOpenLesson,
+  onOpenAccount,
+}) {
+  const { activeSubjects, states, settings, authUser } = useStore()
   const [activeTab, setActiveTab] = useState('summary') // 'summary' | 'know' | 'need_work' | 'dont_know' | 'foundations'
+  const [ai, setAi] = useState(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState(null)
 
   const analysis = useMemo(() => {
     return analyzeStudentKnowledge(activeSubjects, states)
   }, [activeSubjects, states])
+
+  const runAiDiagnosis = async () => {
+    if (!authUser) {
+      setAiError('Sign in to run the AI diagnosis.')
+      return
+    }
+    setAiBusy(true)
+    setAiError(null)
+    try {
+      await syncStudyContext({
+        userId: authUser.id,
+        settings,
+        subjectIds: activeSubjects.map((subject) => subject.id),
+        states,
+      })
+      const result = await runDiagnosis()
+      setAi({
+        ...result.analysis,
+        provider: result.provider,
+        model: result.model,
+        generatedAt: result.generatedAt,
+      })
+    } catch (error) {
+      setAiError(error.message || 'AI diagnosis failed.')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const topicName = (topicId) => FULL_TOPIC_MAP[topicId]?.title || topicId
 
   const totalAssessed =
     analysis.whatIKnow.length +
@@ -48,6 +94,209 @@ export default function AIDiagnostic({ onNavigateToSyllabus, onOpenLesson }) {
         >
           Update Assessments →
         </button>
+      </div>
+
+      {/* Live AI diagnosis through the authenticated Supabase Edge Function */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-slate-900/60 to-slate-900/60 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+              <IconBrain className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-100">Live AI Diagnosis</h2>
+                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Gemini-class reasoning
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Prerequisite-aware diagnosis of your synced assessments, generated on Supabase.
+              </p>
+            </div>
+          </div>
+
+          {authUser ? (
+            <button
+              type="button"
+              onClick={runAiDiagnosis}
+              disabled={aiBusy}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition shrink-0"
+            >
+              {aiBusy ? 'Analysing your gaps…' : ai ? 'Re-run AI diagnosis' : 'Run AI diagnosis'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition shrink-0"
+            >
+              Sign in to run AI
+            </button>
+          )}
+        </div>
+
+        {aiBusy && (
+          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400" />
+            The examiner is reading your prerequisite graph. This usually takes 10–30 seconds.
+          </div>
+        )}
+
+        {aiError && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+            {aiError}
+          </div>
+        )}
+
+        {!authUser && !aiError && (
+          <p className="text-[11px] text-slate-400">
+            AI calls are authenticated and run on the server, so answer keys and provider
+            keys never reach the browser. Sign in with the account button in the header.
+          </p>
+        )}
+
+        {ai && (
+          <div className="space-y-4">
+            <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
+              {ai.summary}
+            </p>
+
+            {ai.weakSubjects?.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Subject readiness verdict
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ai.weakSubjects.map((item) => {
+                    const subject = activeSubjects.find((s) => s.id === item.subjectId)
+                    return (
+                      <div
+                        key={item.subjectId}
+                        className="p-3 rounded-xl border border-slate-800 bg-slate-950/70 space-y-1"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-200">
+                            {subject?.name || item.subjectId}
+                          </span>
+                          <span className="text-xs font-black text-amber-400">
+                            {Math.round(item.readiness)}%
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-snug">{item.reason}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {ai.prerequisiteBlockers?.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-rose-300 mb-2">
+                  Prerequisite blockers found by the AI
+                </h3>
+                <div className="space-y-2">
+                  {ai.prerequisiteBlockers.slice(0, 6).map((blocker) => (
+                    <button
+                      key={blocker.topicId}
+                      type="button"
+                      onClick={() => onOpenLesson(blocker.topicId)}
+                      className="w-full text-left p-3 rounded-xl border border-rose-500/25 bg-slate-950/70 hover:border-rose-500/50 transition"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-rose-300">
+                          {topicName(blocker.topicId)}
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          blocks {blocker.blockedTopicIds?.length || 0} topic
+                          {(blocker.blockedTopicIds?.length || 0) === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{blocker.reason}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {ai.knowledgeGapClusters?.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Knowledge gap clusters
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {ai.knowledgeGapClusters.map((cluster) => (
+                    <div
+                      key={cluster.id}
+                      className="p-3 rounded-xl border border-slate-800 bg-slate-950/70 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-200">{cluster.name}</span>
+                        <span
+                          className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                            SEVERITY_STYLE[cluster.severity] || SEVERITY_STYLE.low
+                          }`}
+                        >
+                          {cluster.severity}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-snug">{cluster.advice}</p>
+                      <span className="text-[10px] text-slate-500">
+                        {cluster.topicIds?.length || 0} topics
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {ai.studyRecommendations?.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  What the AI says to study next
+                </h3>
+                <div className="space-y-1.5">
+                  {ai.studyRecommendations.slice(0, 8).map((item, index) => (
+                    <button
+                      key={`${item.topicId}-${index}`}
+                      type="button"
+                      onClick={() => onOpenLesson(item.topicId)}
+                      className="w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:border-emerald-500/40 transition flex items-start gap-2"
+                    >
+                      <span
+                        className={`mt-0.5 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                          item.priority === 'urgent'
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : item.priority === 'high'
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {item.priority}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold text-slate-200">
+                          {topicName(item.topicId)}
+                        </span>
+                        <span className="block text-[11px] text-slate-400">{item.action}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-800">
+              Generated {ai.generatedAt ? new Date(ai.generatedAt).toLocaleString() : 'just now'}
+              {ai.provider === 'deterministic'
+                ? ' · rule-based diagnosis (AI unavailable)'
+                : ai.model
+                ? ` · ${ai.model}`
+                : ''}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Untriaged Alert if low assessed */}

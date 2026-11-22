@@ -1,6 +1,13 @@
 import { useState, useMemo } from 'react'
 import { useStore } from '../state/useStore.jsx'
 import { generateSixWeekPlan } from '../lib/timetableEngine.js'
+import {
+  generatePlan,
+  loadCachedPlan,
+  saveCachedPlan,
+  toPlanWeeks,
+} from '../lib/aiClient.js'
+import { syncStudyContext } from '../lib/cloud.js'
 import { SUBJECT_MAP } from '../data/jambCatalogue.js'
 import {
   IconCalendar,
@@ -10,16 +17,30 @@ import {
   IconChevronLeft,
   IconFlame,
   IconTarget,
+  IconBrain,
 } from '../components/Icons.jsx'
 
-export default function StudyPlanner({ onOpenTopicLesson }) {
-  const { activeSubjects, states, settings, sessions, recordSession } = useStore()
-  
+export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
+  const {
+    activeSubjects,
+    states,
+    settings,
+    sessions,
+    recordSession,
+    authUser,
+  } = useStore()
+
   const [selectedWeek, setSelectedWeek] = useState(1)
   const [rescheduledMap, setRescheduledMap] = useState({})
+  const [cachedAiPlan, setCachedAiPlan] = useState(() => loadCachedPlan())
+  const [planMode, setPlanMode] = useState(() =>
+    loadCachedPlan()?.plan?.weeks?.length ? 'ai' : 'local',
+  )
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState(null)
 
   // Generate full 6-week plan
-  const planWeeks = useMemo(() => {
+  const localPlanWeeks = useMemo(() => {
     return generateSixWeekPlan(
       activeSubjects,
       states,
@@ -28,7 +49,56 @@ export default function StudyPlanner({ onOpenTopicLesson }) {
     )
   }, [activeSubjects, states, settings.dailyStudyHours, settings.startDate])
 
-  const currentWeekData = planWeeks.find((w) => w.weekNumber === selectedWeek) || planWeeks[0]
+  const aiPlanWeeks = useMemo(() => {
+    if (!cachedAiPlan?.plan?.weeks?.length) return []
+    return toPlanWeeks(cachedAiPlan.plan, cachedAiPlan.startDate || settings.startDate)
+  }, [cachedAiPlan, settings.startDate])
+
+  const usingAi = planMode === 'ai' && aiPlanWeeks.length > 0
+  const planWeeks = usingAi ? aiPlanWeeks : localPlanWeeks
+  const currentWeekData = planWeeks.find((w) => w.weekNumber === selectedWeek) ||
+    planWeeks[0] || { title: 'No plan yet', days: [] }
+
+  const buildAiPlan = async () => {
+    if (!authUser) {
+      setAiError('Sign in to generate an AI study plan.')
+      return
+    }
+    setAiBusy(true)
+    setAiError(null)
+    try {
+      await syncStudyContext({
+        userId: authUser.id,
+        settings,
+        subjectIds: activeSubjects.map((subject) => subject.id),
+        states,
+      })
+      const result = await generatePlan({
+        startDate: settings.startDate,
+        dailyMinutes: Math.round((settings.dailyStudyHours || 3) * 60),
+      })
+      const cached = {
+        plan: result.plan,
+        provider: result.provider,
+        model: result.model,
+        startDate: settings.startDate,
+        generatedAt: result.generatedAt || new Date().toISOString(),
+      }
+      saveCachedPlan(result.plan, {
+        provider: result.provider,
+        model: result.model,
+        startDate: settings.startDate,
+        generatedAt: cached.generatedAt,
+      })
+      setCachedAiPlan(cached)
+      setPlanMode('ai')
+      setSelectedWeek(1)
+    } catch (error) {
+      setAiError(error.message || 'AI plan generation failed.')
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
   // Track completed session IDs from store
   const completedIds = useMemo(() => {
@@ -91,6 +161,95 @@ export default function StudyPlanner({ onOpenTopicLesson }) {
           </div>
         </div>
       </div>
+
+      {/* Plan source: local algorithm or server-side AI planner */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+        <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 self-start">
+          <button
+            type="button"
+            onClick={() => setPlanMode('local')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+              planMode === 'local'
+                ? 'bg-emerald-500 text-slate-950'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Local plan
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlanMode('ai')}
+            disabled={aiPlanWeeks.length === 0}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition disabled:opacity-50 ${
+              planMode === 'ai'
+                ? 'bg-indigo-500 text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            AI plan
+          </button>
+        </div>
+
+        <div className="flex-1 min-w-0 text-[11px] text-slate-400">
+          {usingAi ? (
+            <>
+              Built from your assessment and prerequisite data
+              {cachedAiPlan?.generatedAt
+                ? ` on ${new Date(cachedAiPlan.generatedAt).toLocaleDateString()}`
+                : ''}
+              {cachedAiPlan?.model && !/fallback/i.test(cachedAiPlan.model)
+                ? ` · ${cachedAiPlan.model}`
+                : ''}
+              . Every seventh day is a full mock.
+            </>
+          ) : (
+            <>
+              A deterministic schedule built on this device. Generate an AI plan for a
+              prerequisite-aware 42-day programme.
+            </>
+          )}
+        </div>
+
+        {authUser ? (
+          <button
+            type="button"
+            onClick={buildAiPlan}
+            disabled={aiBusy}
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-60 transition shrink-0"
+          >
+            <IconBrain className="w-3.5 h-3.5" />
+            {aiBusy ? 'Building 42-day plan…' : aiPlanWeeks.length ? 'Regenerate AI plan' : 'Generate AI plan'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAccount}
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 transition shrink-0"
+          >
+            <IconBrain className="w-3.5 h-3.5" />
+            Sign in for AI plan
+          </button>
+        )}
+      </div>
+
+      {aiBusy && (
+        <div className="flex items-center gap-2 text-[11px] text-slate-400 px-1">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-indigo-400" />
+          The planner is sequencing 42 days across your four subjects. This can take up to a minute.
+        </div>
+      )}
+
+      {aiError && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+          {aiError}
+        </div>
+      )}
+
+      {usingAi && cachedAiPlan?.plan?.summary && (
+        <p className="text-[11px] text-slate-400 px-1 leading-relaxed">
+          {cachedAiPlan.plan.summary}
+        </p>
+      )}
 
       {/* Week Selector Tabs (Weeks 1 to 6) */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
