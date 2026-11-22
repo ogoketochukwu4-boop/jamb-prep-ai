@@ -124,6 +124,15 @@ export const lessonSchema = z.object({
     )
     .max(8)
     .default([]),
+  rhymes: z
+    .array(
+      z.object({
+        title: z.string().max(200),
+        lines: z.array(z.string().max(900)).min(2).max(6),
+      }),
+    )
+    .max(10)
+    .default([]),
 })
 
 export const questionsSchema = z.object({
@@ -165,6 +174,8 @@ export const planRequestSchema = z.object({
 
 export const teachRequestSchema = z.object({
   topicId: z.string().min(1),
+  /** Bypass the cached lesson and regenerate rhymes too. */
+  refresh: z.boolean().optional(),
 })
 
 export const questionsRequestSchema = z.object({

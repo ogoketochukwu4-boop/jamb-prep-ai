@@ -124,8 +124,10 @@ export function runDiagnosis() {
   return callAi('analyze-knowledge', {})
 }
 
-export function generateLesson(topicId) {
-  return callAi('teach-topic', { topicId }, { timeoutMs: 120000 })
+export function generateLesson(topicId, { force = false } = {}) {
+  return callAi('teach-topic', { topicId, refresh: force || undefined }, {
+    timeoutMs: 120000,
+  })
 }
 
 export function generatePlan({ startDate, dailyMinutes } = {}) {

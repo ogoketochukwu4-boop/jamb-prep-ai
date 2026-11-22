@@ -40,6 +40,10 @@ function normalizeAiLesson(raw) {
       ...quiz,
       correct: quiz.correctOption || quiz.correct,
     })),
+    rhymes: (raw.rhymes || []).map((rhyme) => ({
+      title: rhyme.title || '',
+      lines: Array.isArray(rhyme.lines) ? rhyme.lines : [],
+    })),
   }
 }
 
@@ -63,6 +67,29 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
   const [aiQuestionsBusy, setAiQuestionsBusy] = useState(false)
   const [aiQuestionsError, setAiQuestionsError] = useState(null)
   const [aiAnswers, setAiAnswers] = useState({})
+  const [aiRhymesBusy, setAiRhymesBusy] = useState(false)
+  const [aiRhymesError, setAiRhymesError] = useState(null)
+  const [cramExpanded, setCramExpanded] = useState({})
+
+  const hasRhymes = Boolean(aiLesson || lesson?.rhymes?.length)
+
+  const runAiRhymes = async () => {
+    if (!authUser) {
+      setAiRhymesError('Sign in to generate cram rhymes.')
+      return
+    }
+    setAiRhymesBusy(true)
+    setAiRhymesError(null)
+    try {
+      const result = await generateLesson(topic.id, { force: true })
+      setAiLesson(result.lesson)
+      saveCachedLesson(topic.id, result.lesson)
+    } catch (error) {
+      setAiRhymesError(error.message || 'Failed to generate cram rhymes.')
+    } finally {
+      setAiRhymesBusy(false)
+    }
+  }
 
   // Selected topic object
   const topic = FULL_TOPIC_MAP[selectedTopicId] || subjectTopics[0] || {
@@ -484,6 +511,107 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
               ))}
             </div>
           )}
+
+          {/* Quick Cram — Rhymes & Mnemonics, serious JAMB memory hooks */}
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <div className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 shrink-0">
+                  <IconBookOpen className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-rose-300">
+                    Quick Cram — Rhymes & Mnemonics
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Rhythmic, repeatable cram hooks for real JAMB questions — one line per key
+                    point. Say them aloud while reviewing.
+                  </p>
+                </div>
+              </div>
+
+              {authUser ? (
+                <button
+                  type="button"
+                  onClick={runAiRhymes}
+                  disabled={aiRhymesBusy}
+                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500 text-white hover:bg-rose-400 disabled:opacity-60 transition shrink-0"
+                >
+                  {aiRhymesBusy ? 'Writing rhymes…' : 'Generate cram rhymes'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500 text-white hover:bg-rose-400 transition shrink-0"
+                >
+                  Sign in for cram rhymes
+                </button>
+              )}
+            </div>
+
+            {aiRhymesBusy && (
+              <p className="flex items-center gap-2 text-[11px] text-slate-400">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-700 border-t-rose-400" />
+                The cram teacher is writing memory lines. This usually takes 10–30 seconds.
+              </p>
+            )}
+
+            {aiRhymesError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+                {aiRhymesError}
+              </div>
+            )}
+
+            {hasRhymes && !aiRhymesBusy && (
+              <div className="space-y-4">
+                {(aiLesson?.rhymes?.length ? aiLesson.rhymes : []).map((rhyme, index) => {
+                  const expanded = Boolean(cramExpanded[index])
+                  const lines = Array.isArray(rhyme.lines) ? rhyme.lines : []
+                  return (
+                    <div
+                      key={rhyme.title || index}
+                      className="rounded-xl border border-rose-500/25 bg-rose-500/5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCramExpanded((previous) => ({ ...previous, [index]: !previous[index] }))
+                        }
+                        className="w-full flex items-center justify-between gap-2 p-4 text-left"
+                      >
+                        <span className="text-xs font-bold text-rose-200">
+                          🎤 {rhyme.title || `Cram hook ${index + 1}`}
+                        </span>
+                        <span className="text-[11px] font-bold text-rose-300 shrink-0">
+                          {expanded ? '−' : '+'}
+                        </span>
+                      </button>
+
+                      {expanded && lines.length > 0 && (
+                        <ol className="p-4 pt-0 space-y-2">
+                          {lines.map((line, lineIndex) => (
+                            <li
+                              key={lineIndex}
+                              className="text-xs text-slate-200 leading-relaxed marker:text-rose-400"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </div>
+                  )
+                })}
+
+                <p className="text-[10px] text-rose-300/70 flex items-start gap-1.5">
+                  <IconAlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                  Verbalised memory hooks for JAMB-style cram — say them out loud, test yourself
+                  against the syllabus. These are practice tools, not real past questions.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* AI practice drill — authenticated generation with moderation */}
           <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5 space-y-4">

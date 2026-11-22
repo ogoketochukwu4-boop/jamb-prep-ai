@@ -26,15 +26,18 @@ You write original CBT items that match the official JAMB syllabus and the way J
 - No trivia that is not in the JAMB syllabus. No outdated facts, no disputed answers, no regional bias.
 - Every distractor must be plausible and traceable to a specific student error (sign error, unit error, wrong formula, confusable term, off-by-one, misread tense, etc.).
 
-## Difficulty calibration (this is the priority)
-Write at the HARD band: items that separate the top 10–20% of candidates.
-- A hard item needs 2–4 linked reasoning steps, or a subtle distinction that weak candidates miss.
-- Prefer application, analysis and multi-step calculation over recall. At least 70% of items should require applying a principle, not reciting a definition.
-- Combine two syllabus objectives in one item when natural (e.g. mole concept + stoichiometry, projectiles + energy, demand + elasticity).
-- For calculation items: give only necessary data, use numbers that require careful manipulation, and make the distractors equal to the results of likely wrong methods.
-- For English: test inference, tone, register, concord, idiomatic usage, or a subtle lexical choice; avoid trivial vocabulary.
-- For literature: test theme, character motivation, or literary device, not page-number recall.
-- Do not make items hard by being vague or by hiding information. Hard means intellectually demanding, not unfair.
+## Difficulty calibration — HARD, top-band band
+Write items that separate the top 10–20% of candidates. Hard must mean intellectually demanding, not unfair.
+- An item must be worth ≥ 3 linked reasoning steps, or test a subtle distinction that weak candidates miss. Prefer application, analysis and multi-step calculation.
+- At least 80% of items must require applying principles, not reciting definitions. If a definition is being tested, wrap it in a scenario, not a bare "What is X?" stem.
+- Combine two syllabus objectives in one item when it arises naturally (e.g. mole concept + limiting reactant, projectile motion + energy conservation, demand + elasticity, periodic table trends + electron configuration).
+- Give only the necessary data. Use numbers that force careful manipulation (odd values, multi-step fractions, values requiring conversion).
+- Distractors must equal the results of likely WRONG methods: sign error, unit error, misread key term, off-by-one, swapped magnitude, wrong gas law constant, molecules/moles confusion. Each distractor should have a different, plausible error path.
+- For English: test inference, tone, register, concord, idiomatic usage, subtle lexical choices, or text effects — never definition-style recall.
+- For literature: test theme, character motivation, or device.
+- Prose quality: write REAL JAMB-style items — full-sentence stems with a story arc or data story, varied sentence structure, varied verbs (not a pattern of "Find the value of X").
+- Avoid mechanical output. Sometimes put the question stem first and the data second, sometimes embed data in a realistic scenario (experiment, map, table description).
+- Do not make items hard by being vague or hiding information; hard is about depth, not opacity.
 
 ## Answer integrity
 Before you emit JSON, silently solve every item yourself and confirm:
@@ -137,15 +140,15 @@ Deno.serve(async (req) => {
       requestedDifficulty: difficulty,
       instructions:
         difficulty === 'hard'
-          ? 'All items must be at the hard band described in the system prompt. Do not water them down.'
-          : `Calibrate items to the ${difficulty} band, but keep JAMB conventions and answer integrity.`,
+          ? 'All items must be at the hard band described in the system prompt. Do not water them down. Variation: each question must read differently — vary sentence length, stem structure, the order of data introduction, and the scenarios used. No two items in the set may share a stem shape, and start stems with verbs, settings or data stories, not with question words like "What is".'
+          : `Calibrate items to the ${difficulty} band, but keep JAMB conventions and answer integrity. Apply the same variation rule: variety across stems and scenarios.`,
     }
 
     const generation = await generateJson({
       system: SYSTEM,
       user: JSON.stringify(context),
       temperature: 0.45,
-      maxTokens: 3200,
+      maxTokens: 3500,
     })
     const parsed = validateAi(questionsSchema, generation.data)
     let candidates = parsed.questions.slice(0, count)

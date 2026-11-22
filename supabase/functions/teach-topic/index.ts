@@ -26,8 +26,11 @@ JSON shape:
   "formulasOrRules": ["..."],
   "workedExamples": [{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"answer":"B","steps":["..."]}],
   "commonMistakes": ["..."],
-  "knowledgeCheck": [{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctOption":"B","explanation":"..."}]
-}`
+  "knowledgeCheck": [{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctOption":"B","explanation":"..."}],
+  "rhymes": [{"title":"Poisonous gases","lines":["POISONOUS gases are collectives —","none of them is innocent..."] }]
+}
+
+Rhymes & cramming lines should be study-muscle memory for an actual JAMB question: short, rhythmic, one-line per key point, with a mnemonic hook, a figure of speech, or a pun. At most 6 lines per rhyme. Use only words and concepts from the official syllabus. Do NOT pretend they are real or invented past questions.
 
 interface LessonRow {
   topic_id: string
@@ -38,6 +41,7 @@ interface LessonRow {
   worked_examples: unknown
   common_mistakes: unknown
   knowledge_check: unknown
+  rhymes: unknown
   resources: unknown
   source: string
 }
@@ -52,6 +56,7 @@ function mapLesson(row: LessonRow) {
     workedExamples: row.worked_examples,
     commonMistakes: row.common_mistakes,
     knowledgeCheck: row.knowledge_check,
+    rhymes: row.rhymes,
     resources: row.resources,
     source: row.source,
   }
@@ -74,7 +79,7 @@ Deno.serve(async (req) => {
       .maybeSingle()
 
     if (cacheError) throw new HttpError(500, cacheError.message)
-    if (cached) {
+    if (cached && !body.refresh) {
       return json({ lesson: mapLesson(cached as LessonRow), cached: true })
     }
 
@@ -131,6 +136,7 @@ Deno.serve(async (req) => {
         worked_examples: lesson.workedExamples,
         common_mistakes: lesson.commonMistakes,
         knowledge_check: lesson.knowledgeCheck,
+        rhymes: lesson.rhymes,
         resources: [],
         source: 'ai',
         model: ai.model,
