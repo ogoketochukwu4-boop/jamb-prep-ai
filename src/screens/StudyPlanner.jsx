@@ -40,19 +40,22 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
   const [aiError, setAiError] = useState(null)
 
   // Generate full 6-week plan
+  // New plans start from today, so day 1 is the current day of the week.
+  const planStartDate = new Date().toISOString().slice(0, 10)
+
   const localPlanWeeks = useMemo(() => {
     return generateSixWeekPlan(
       activeSubjects,
       states,
       settings.dailyStudyHours || 3,
-      settings.startDate
+      planStartDate
     )
-  }, [activeSubjects, states, settings.dailyStudyHours, settings.startDate])
+  }, [activeSubjects, states, settings.dailyStudyHours, planStartDate])
 
   const aiPlanWeeks = useMemo(() => {
     if (!cachedAiPlan?.plan?.weeks?.length) return []
-    return toPlanWeeks(cachedAiPlan.plan, cachedAiPlan.startDate || settings.startDate)
-  }, [cachedAiPlan, settings.startDate])
+    return toPlanWeeks(cachedAiPlan.plan, cachedAiPlan.startDate || planStartDate)
+  }, [cachedAiPlan, planStartDate])
 
   const usingAi = planMode === 'ai' && aiPlanWeeks.length > 0
   const planWeeks = usingAi ? aiPlanWeeks : localPlanWeeks
@@ -74,20 +77,20 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
         states,
       })
       const result = await generatePlan({
-        startDate: settings.startDate,
+        startDate: planStartDate,
         dailyMinutes: Math.round((settings.dailyStudyHours || 3) * 60),
       })
       const cached = {
         plan: result.plan,
         provider: result.provider,
         model: result.model,
-        startDate: settings.startDate,
+        startDate: planStartDate,
         generatedAt: result.generatedAt || new Date().toISOString(),
       }
       saveCachedPlan(result.plan, {
         provider: result.provider,
         model: result.model,
-        startDate: settings.startDate,
+        startDate: planStartDate,
         generatedAt: cached.generatedAt,
       })
       setCachedAiPlan(cached)
