@@ -340,7 +340,7 @@ export function StoreProvider({ children }) {
   )
 
   const updateSettings = useCallback((patch) => {
-    const next = { ...settingsRef.current, ...patch }
+    const next = { ...settingsRef.current, ...patch, updatedAt: Date.now() }
     settingsRef.current = next
     setSettings(next)
     saveSettings(next).catch((e) => console.error('Settings save failed:', e))

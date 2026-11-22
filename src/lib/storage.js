@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   restDays: [0], // Sunday
   theme: 'dark',
   onboarded: false,
+  updatedAt: 0,
 }
 
 export function makeTopicState(topicId) {

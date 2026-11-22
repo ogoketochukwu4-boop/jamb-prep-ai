@@ -144,9 +144,20 @@ export async function deleteCloudData(userId) {
 }
 
 export function makeSnapshot({ settings, states, sessions, mocks }) {
+  // Stamp the snapshot by the newest real edit, not by "now". A fresh device
+  // therefore cannot outrank an existing cloud backup.
+  const stamps = [
+    settings?.updatedAt,
+    ...Object.values(states || {}).map((state) => state?.updatedAt),
+    ...(sessions || []).map((session) => stamp(session, ['updatedAt', 'completedAt'])),
+    ...(mocks || []).map((mock) =>
+      stamp(mock, ['updatedAt', 'recordedAt', 'completedAt', 'startedAt']),
+    ),
+  ].filter((value) => typeof value === 'number' && Number.isFinite(value) && value > 0)
+
   return {
     version: 1,
-    updatedAt: Date.now(),
+    updatedAt: stamps.length ? Math.max(...stamps) : 0,
     settings: settings || {},
     states: states || {},
     sessions: sessions || [],
