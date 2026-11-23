@@ -27,7 +27,7 @@ function normalizeAiLesson(raw) {
     ...raw,
     workedExamples: (raw.workedExamples || []).map((example) => ({
       question: example.question,
-      options: example.options,
+      options: Array.isArray(example.options) ? example.options : [],
       correctAnswer: example.answer || example.correctAnswer,
       stepByStepSolution:
         (example.steps || [])
@@ -38,6 +38,7 @@ function normalizeAiLesson(raw) {
     })),
     knowledgeCheck: (raw.knowledgeCheck || []).map((quiz) => ({
       ...quiz,
+      options: Array.isArray(quiz.options) ? quiz.options : [],
       correct: quiz.correctOption || quiz.correct,
     })),
     rhymes: (raw.rhymes || []).map((rhyme) => ({
@@ -49,16 +50,24 @@ function normalizeAiLesson(raw) {
 
 export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
   const { activeSubjects, states, setStatus, authUser } = useStore()
-  
-  const [selectedSubjectId, setSelectedSubjectId] = useState(activeSubjects[0]?.id || 'english')
+
+  // Deep links (syllabus / diagnostic / planner) must open the topic's own
+  // subject, not whichever subject happens to be first in the tab bar.
+  const initialTopic = initialTopicId ? FULL_TOPIC_MAP[initialTopicId] : null
+  const initialSubjectId =
+    initialTopic && activeSubjects.some((s) => s.id === initialTopic.subjectId)
+      ? initialTopic.subjectId
+      : activeSubjects[0]?.id || 'english'
+
+  const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId)
   const currentSubject = activeSubjects.find((s) => s.id === selectedSubjectId) || activeSubjects[0]
   const subjectTopics = useMemo(() => GET_SUBJECT_TOPICS(currentSubject?.id), [currentSubject?.id])
 
   const [selectedTopicId, setSelectedTopicId] = useState(
-    initialTopicId || subjectTopics[0]?.id || 'E12'
+    initialTopic?.id || subjectTopics[0]?.id || 'E12'
   )
-  const [quizAnswer, setQuizAnswer] = useState(null)
-  const [showExplanation, setShowExplanation] = useState(false)
+  // One answer per knowledge-check question, keyed by question index.
+  const [quizAnswers, setQuizAnswers] = useState({})
 
   const [aiLesson, setAiLesson] = useState(null)
   const [aiLessonBusy, setAiLessonBusy] = useState(false)
@@ -71,7 +80,40 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
   const [aiRhymesError, setAiRhymesError] = useState(null)
   const [cramExpanded, setCramExpanded] = useState({})
 
-  const hasRhymes = Boolean(aiLesson || lesson?.rhymes?.length)
+  // Selected topic object
+  const topic = FULL_TOPIC_MAP[selectedTopicId] || subjectTopics[0] || {
+    id: 'E12',
+    title: 'Grammar — Mood, Tense & Concord',
+    subjectId: 'english',
+    scope: 'Concord and agreement rules',
+  }
+
+  // When the centre is opened via a deep link, the subject tabs follow the
+  // subject that owns the opened topic.
+  const linkedSubject = activeSubjects.find(
+    (s) => s.id === FULL_TOPIC_MAP[selectedTopicId]?.subjectId,
+  )
+  const effectiveSubject = linkedSubject || currentSubject
+  const effectiveSubjectTopics = useMemo(
+    () => GET_SUBJECT_TOPICS(effectiveSubject?.id),
+    [effectiveSubject?.id],
+  )
+
+  // Restore any AI lesson cached for this topic and clear stale drill state.
+  useEffect(() => {
+    setAiLesson(loadCachedLesson(topic.id))
+    setAiLessonError(null)
+    setAiQuestions(null)
+    setAiQuestionsError(null)
+    setAiAnswers({})
+    setQuizAnswers({})
+  }, [topic.id])
+
+  const localLesson = useMemo(() => getLessonForTopic(topic), [topic])
+  const lesson = aiLesson ? normalizeAiLesson(aiLesson) : localLesson
+  const hasRhymes = Boolean(lesson?.rhymes?.length)
+  const topicStatus = states[topic.id]?.status || 'untriaged'
+  const isUsingAiLesson = Boolean(aiLesson)
 
   const runAiRhymes = async () => {
     if (!authUser) {
@@ -90,30 +132,6 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
       setAiRhymesBusy(false)
     }
   }
-
-  // Selected topic object
-  const topic = FULL_TOPIC_MAP[selectedTopicId] || subjectTopics[0] || {
-    id: 'E12',
-    title: 'Grammar — Mood, Tense & Concord',
-    subjectId: 'english',
-    scope: 'Concord and agreement rules',
-  }
-
-  // Restore any AI lesson cached for this topic and clear stale drill state.
-  useEffect(() => {
-    setAiLesson(loadCachedLesson(topic.id))
-    setAiLessonError(null)
-    setAiQuestions(null)
-    setAiQuestionsError(null)
-    setAiAnswers({})
-    setQuizAnswer(null)
-    setShowExplanation(false)
-  }, [topic.id])
-
-  const localLesson = useMemo(() => getLessonForTopic(topic), [topic])
-  const lesson = aiLesson ? normalizeAiLesson(aiLesson) : localLesson
-  const topicStatus = states[topic.id]?.status || 'untriaged'
-  const isUsingAiLesson = Boolean(aiLesson)
 
   const runAiLesson = async () => {
     if (!authUser) {
@@ -144,7 +162,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
     try {
       const result = await generateQuestions({
         topicId: topic.id,
-        count: 3,
+        count: 6,
         difficulty: 'hard',
       })
       setAiQuestions(result)
@@ -200,7 +218,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
       {/* Subject Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1 border-b border-slate-800">
         {activeSubjects.map((s) => {
-          const isActive = s.id === currentSubject?.id
+          const isActive = s.id === effectiveSubject?.id
           return (
             <button
               key={s.id}
@@ -210,8 +228,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                 const firstT = GET_SUBJECT_TOPICS(s.id)[0]
                 if (firstT) {
                   setSelectedTopicId(firstT.id)
-                  setQuizAnswer(null)
-                  setShowExplanation(false)
+                  setQuizAnswers({})
                 }
               }}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
@@ -232,9 +249,9 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
         {/* Left Topic Selector List */}
         <div className="lg:col-span-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-3 max-h-[70vh] overflow-y-auto space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-2 py-1 block">
-            {currentSubject?.name} Topics
+            {effectiveSubject?.name} Topics
           </span>
-          {subjectTopics.map((t) => {
+          {effectiveSubjectTopics.map((t) => {
             const isSelected = t.id === topic.id
             const st = states[t.id]?.status || 'untriaged'
 
@@ -244,8 +261,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                 type="button"
                 onClick={() => {
                   setSelectedTopicId(t.id)
-                  setQuizAnswer(null)
-                  setShowExplanation(false)
+                  setQuizAnswers({})
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs transition flex items-center justify-between ${
                   isSelected
@@ -278,8 +294,8 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
           {/* Lesson Hero Banner */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-bold px-2 py-0.5 rounded ${currentSubject?.badge}`}>
-                {currentSubject?.name}
+              <span className={`text-xs font-bold px-2 py-0.5 rounded ${effectiveSubject?.badge}`}>
+                {effectiveSubject?.name}
               </span>
               <span className="text-xs font-mono font-bold text-slate-500">{topic.id}</span>
             </div>
@@ -408,7 +424,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     <p className="text-xs sm:text-sm font-bold text-slate-200">{ex.question}</p>
                   </div>
 
-                  {ex.options && (
+                  {ex.options && ex.options.length > 0 && (
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-400 pl-2">
                       {ex.options.map((opt, oIdx) => (
                         <span key={oIdx}>{opt}</span>
@@ -460,55 +476,61 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                 <span className="text-[11px] text-slate-500">Test understanding right now</span>
               </div>
 
-              {lesson.knowledgeCheck.map((quiz, qIdx) => (
-                <div key={qIdx} className="space-y-3">
-                  <p className="text-xs sm:text-sm font-bold text-slate-200">{quiz.question}</p>
+              {lesson.knowledgeCheck.map((quiz, qIdx) => {
+                const answer = quizAnswers[qIdx]
+                const answered = Boolean(answer)
+                return (
+                  <div key={qIdx} className="space-y-3">
+                    <p className="text-xs sm:text-sm font-bold text-slate-200">{quiz.question}</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {quiz.options.map((opt, oIdx) => {
-                      const letter = opt.charAt(0)
-                      const isSelected = quizAnswer === letter
-                      const isCorrect = letter === quiz.correct
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(quiz.options || []).map((opt, oIdx) => {
+                        const letter = opt.charAt(0)
+                        const isSelected = answer === letter
+                        const isCorrect = letter === quiz.correct
 
-                      return (
-                        <button
-                          key={oIdx}
-                          type="button"
-                          onClick={() => {
-                            setQuizAnswer(letter)
-                            setShowExplanation(true)
-                          }}
-                          className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${
-                            showExplanation
-                              ? isCorrect
-                                ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-bold'
-                                : isSelected
-                                ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 font-bold'
-                                : 'bg-slate-950 border-slate-800 text-slate-500'
-                              : isSelected
-                              ? 'bg-slate-800 border-slate-600 text-slate-200'
-                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                        return (
+                          <button
+                            key={oIdx}
+                            type="button"
+                            disabled={answered}
+                            onClick={() =>
+                              setQuizAnswers((previous) => ({ ...previous, [qIdx]: letter }))
+                            }
+                            className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${
+                              answered
+                                ? isCorrect
+                                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-bold'
+                                  : isSelected
+                                  ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 font-bold'
+                                  : 'bg-slate-950 border-slate-800 text-slate-500'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                            }`}
+                          >
+                            <span>{opt}</span>
+                            {answered && isCorrect && (
+                              <IconCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {answered && (
+                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
+                        <p
+                          className={`font-bold ${
+                            answer === quiz.correct ? 'text-emerald-400' : 'text-rose-400'
                           }`}
                         >
-                          <span>{opt}</span>
-                          {showExplanation && isCorrect && (
-                            <IconCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                          )}
-                        </button>
-                      )
-                    })}
+                          {answer === quiz.correct ? '🎉 Correct!' : '❌ Incorrect'}
+                        </p>
+                        <p className="text-slate-400">{quiz.explanation}</p>
+                      </div>
+                    )}
                   </div>
-
-                  {showExplanation && (
-                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
-                      <p className="font-bold text-emerald-400">
-                        {quizAnswer === quiz.correct ? '🎉 Correct!' : '❌ Incorrect'}
-                      </p>
-                      <p className="text-slate-400">{quiz.explanation}</p>
-                    </div>
-                  )}
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
@@ -565,7 +587,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
 
             {hasRhymes && !aiRhymesBusy && (
               <div className="space-y-4">
-                {(aiLesson?.rhymes?.length ? aiLesson.rhymes : []).map((rhyme, index) => {
+                {(lesson.rhymes || []).map((rhyme, index) => {
                   const expanded = Boolean(cramExpanded[index])
                   const lines = Array.isArray(rhyme.lines) ? rhyme.lines : []
                   return (
@@ -641,7 +663,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     ? 'Writing & moderating…'
                     : aiQuestions
                     ? 'New AI drill'
-                    : 'Generate 3 hard questions'}
+                    : 'Generate 6 hard questions'}
                 </button>
               ) : (
                 <button
@@ -670,7 +692,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
             {aiQuestions && !aiQuestionsBusy && (
               <div className="space-y-4">
                 <p className="text-[10px] text-slate-500">
-                  Requested {aiQuestions.requested ?? 3} · accepted{' '}
+                  Requested {aiQuestions.requested ?? 6} · accepted{' '}
                   {aiQuestions.questions?.length || 0} · rejected by moderation{' '}
                   {aiQuestions.rejected || 0}
                   {aiQuestions.model ? ` · ${aiQuestions.model}` : ''}

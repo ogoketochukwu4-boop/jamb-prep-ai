@@ -89,7 +89,12 @@ function Shell() {
         {/* Navigation Bar */}
         <Navigation
           currentView={currentView}
-          onViewChange={(viewId) => setCurrentView(viewId)}
+          onViewChange={(viewId) => {
+            // Nav-bar entry starts fresh; deep links from syllabus/planner set
+            // their topic explicitly before switching the view.
+            if (viewId === 'learning') setSelectedLessonTopicId(null)
+            setCurrentView(viewId)
+          }}
         />
 
         {/* Dynamic Screen View */}
