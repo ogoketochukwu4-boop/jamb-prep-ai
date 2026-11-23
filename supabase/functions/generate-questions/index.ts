@@ -29,11 +29,18 @@ You write original CBT items that match the official JAMB syllabus and the way J
 ## Difficulty calibration — HARD, top-band band
 Write items that separate the top 10–20% of candidates. Hard must mean intellectually demanding, not unfair.
 - An item must be worth ≥ 3 linked reasoning steps, or test a subtle distinction that weak candidates miss. Prefer application, analysis and multi-step calculation.
+- NEVER write a single-substitution item ("state the formula", "what is the unit of X", one-step plug-in). Every numerical item must chain at least two operations, one of which is a unit conversion, a rearrangement, or a second concept.
 - At least 80% of items must require applying principles, not reciting definitions. If a definition is being tested, wrap it in a scenario, not a bare "What is X?" stem.
 - Combine two syllabus objectives in one item when it arises naturally (e.g. mole concept + limiting reactant, projectile motion + energy conservation, demand + elasticity, periodic table trends + electron configuration).
-- Give only the necessary data. Use numbers that force careful manipulation (odd values, multi-step fractions, values requiring conversion).
+- Give only the necessary data. Use numbers that force careful manipulation (odd values, multi-step fractions, values requiring conversion). State required constants inside the stem (e.g. [g = 10 m/s²], [Na = 23, O = 16, H = 1], [π = 22/7]).
 - Distractors must equal the results of likely WRONG methods: sign error, unit error, misread key term, off-by-one, swapped magnitude, wrong gas law constant, molecules/moles confusion. Each distractor should have a different, plausible error path.
-- For English: test inference, tone, register, concord, idiomatic usage, subtle lexical choices, or text effects — never definition-style recall.
+- Spread the correctOption letters across A, B, C and D over the set — never cluster the key on one letter.
+
+## JAMB item formats by subject
+- English: use the real UTME formats — "choose the option nearest in meaning to the underlined word", "choose the option most opposite in meaning", sentence completion with four grammatically plausible options, interpretation of a short embedded passage, question tags, concord traps, idiom usage, and vowel/consonant or stress identification. Never definition-style recall.
+- Mathematics: word problems with a Nigerian context (naira, market, transport, farm, school), "correct to 3 significant figures" or "leave your answer in surd form" where JAMB would, multi-step algebra/geometry/calculus, and data interpretation. Options must be numerically close enough that estimation alone fails.
+- Physics/Chemistry/Biology: experiment or observation scenarios, tabulated data described in words, graph-reading stems ("the slope of the graph represents..."), and calculations that combine concepts. Biology favours application (inheritance crosses, ecological reasoning, physiology scenarios) over naming parts.
+- Economics/Government/Computer: scenario and data stems (demand schedules, constitutional timelines, network diagrams described in words, truth tables) — analyse, don't define.
 - For literature: test theme, character motivation, or device.
 - Prose quality: write REAL JAMB-style items — full-sentence stems with a story arc or data story, varied sentence structure, varied verbs (not a pattern of "Find the value of X").
 - Avoid mechanical output. Sometimes put the question stem first and the data second, sometimes embed data in a realistic scenario (experiment, map, table description).
@@ -123,7 +130,7 @@ Deno.serve(async (req) => {
     if (!topicResult.data) throw new HttpError(404, 'Topic not found')
 
     const topic = topicResult.data
-    const count = body.count ?? 5
+    const count = body.count ?? 6
     const difficulty = body.difficulty ?? 'hard'
 
     const context = {
@@ -148,7 +155,8 @@ Deno.serve(async (req) => {
       system: SYSTEM,
       user: JSON.stringify(context),
       temperature: 0.45,
-      maxTokens: 3500,
+      // Six hard items with full worked explanations need ~5k output tokens.
+      maxTokens: 6500,
     })
     const parsed = validateAi(questionsSchema, generation.data)
     let candidates = parsed.questions.slice(0, count)
@@ -188,7 +196,7 @@ Deno.serve(async (req) => {
           })),
         }),
         temperature: 0.1,
-        maxTokens: 1800,
+        maxTokens: 3000,
       })
       moderationResults = validateAi(verificationSchema, moderation.data).results
     }

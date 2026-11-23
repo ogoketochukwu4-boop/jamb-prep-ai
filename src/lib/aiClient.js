@@ -139,11 +139,11 @@ export function generatePlan({ startDate, dailyMinutes } = {}) {
   return callAi('generate-study-plan', body, { timeoutMs: 180000 })
 }
 
-export function generateQuestions({ topicId, count = 3, difficulty = 'hard' }) {
+export function generateQuestions({ topicId, count = 6, difficulty = 'hard' }) {
   return callAi(
     'generate-questions',
     { topicId, count, difficulty },
-    { timeoutMs: 150000 },
+    { timeoutMs: 180000 },
   )
 }
 
