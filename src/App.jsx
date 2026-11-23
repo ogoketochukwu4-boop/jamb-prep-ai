@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { StoreProvider, useStore } from './state/useStore.jsx'
 import Header from './components/Header.jsx'
 import Navigation from './components/Navigation.jsx'
@@ -211,6 +212,7 @@ export default function App() {
   return (
     <StoreProvider>
       <Shell />
+      <Analytics />
     </StoreProvider>
   )
 }
