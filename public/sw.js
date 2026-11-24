@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Service worker for the JAMB 300 PWA. Caches the app shell and lazily
 // caches same-origin assets as they are visited.
-const CACHE_NAME = 'jamb-prep-ai-v2'
+const CACHE_NAME = 'jamb-prep-ai-v3'
 const CORE_URLS = [
   '/',
   '/index.html',
