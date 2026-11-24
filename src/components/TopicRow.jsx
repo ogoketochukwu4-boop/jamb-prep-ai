@@ -8,13 +8,13 @@ export default function TopicRow({ topic, status, onSet }) {
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3 transition hover:border-white/10">
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 inline-flex min-w-9 justify-center rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-400">
+        <span className="mt-0.5 inline-flex min-w-9 justify-center rounded-md bg-white/[0.06] px-1.5 py-0.5 text-xs font-bold tracking-wide text-slate-400">
           {topic.id}
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-medium leading-snug text-slate-100">{topic.title}</p>
           {topic.scope && (
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{topic.scope}</p>
+            <p className="mt-0.5 text-xs leading-snug text-slate-500">{topic.scope}</p>
           )}
         </div>
       </div>
@@ -27,7 +27,7 @@ export default function TopicRow({ topic, status, onSet }) {
               key={o.key}
               onClick={() => onSet(topic.id, isActive ? 'untriaged' : o.key)}
               aria-pressed={isActive}
-              className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+              className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                 isActive
                   ? o.active
                   : 'bg-white/[0.03] text-slate-500 hover:bg-white/[0.06] hover:text-slate-300'

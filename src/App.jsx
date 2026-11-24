@@ -48,9 +48,9 @@ function Shell() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-slate-950">
-        <div className="flex items-center gap-3 text-xs text-slate-400">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400" />
+      <div className="flex min-h-dvh items-center justify-center px-6">
+        <div className="flex items-center gap-3 text-sm text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
           Loading your personal JAMB preparation engine…
         </div>
       </div>
@@ -59,11 +59,11 @@ function Shell() {
 
   if (error) {
     return (
-      <div className="mx-auto mt-20 max-w-md px-4">
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 space-y-2">
+      <div className="mx-auto mt-24 max-w-md px-5">
+        <div className="space-y-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5">
           <p className="text-sm font-bold text-rose-300">Local Storage Initialization Error</p>
-          <p className="text-xs text-slate-400">{String(error.message || error)}</p>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-400">{String(error.message || error)}</p>
+          <p className="text-sm text-slate-500">
             Please use a normal (non-incognito) browser window or allow local storage.
           </p>
         </div>
@@ -72,7 +72,7 @@ function Shell() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#0b1220] text-slate-100 flex flex-col font-sans">
+    <div className="flex min-h-dvh flex-col font-sans text-slate-100">
       {/* Top Header */}
       <Header
         settings={settings}
@@ -85,7 +85,7 @@ function Shell() {
       />
 
       {/* Main Container */}
-      <div className="flex-1 mx-auto max-w-6xl w-full px-4 sm:px-6 pt-4 pb-20 md:pb-8 flex flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pb-24 pt-5 sm:px-6 md:gap-6 md:pb-10 md:pt-7 lg:px-8">
         {/* Navigation Bar */}
         <Navigation
           currentView={currentView}

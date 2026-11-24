@@ -135,30 +135,30 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
     : 0
 
   return (
-    <div className="space-y-6 pb-16 animate-pop">
+    <div className="screen">
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 text-xs font-bold mb-1.5">
+          <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
             <IconCalendar className="w-3.5 h-3.5" />
             Adaptive 6-Week Timetable
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-100 tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
             Personalized UTME Study Schedule
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
             Structured 6-week curriculum tailored to your assessment gaps and daily study pace.
           </p>
         </div>
 
         {/* Week completion pill */}
-        <div className="flex items-center gap-2 p-2 px-3 rounded-2xl bg-slate-900 border border-slate-800 self-start sm:self-center">
-          <div className="h-8 w-8 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs">
+        <div className="flex items-center gap-2 p-2 px-3 rounded-2xl bg-[#151b22] border border-white/[0.07] self-start sm:self-center">
+          <div className="h-8 w-8 rounded-xl bg-[#a7c4b4]/10 text-[#b6d1c2] flex items-center justify-center font-bold text-xs">
             {weekProgressPercent}%
           </div>
           <div className="text-left text-xs">
             <span className="font-bold text-slate-200 block">Week {selectedWeek} Progress</span>
-            <span className="text-[10px] text-slate-400">
+            <span className="text-xs text-slate-400">
               {completedWeekSessions} of {totalWeekSessions} sessions completed
             </span>
           </div>
@@ -166,14 +166,14 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
       </div>
 
       {/* Plan source: local algorithm or server-side AI planner */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
-        <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 self-start">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3">
+        <div className="inline-flex rounded-xl bg-[#0e1319] p-1 border border-white/[0.07] self-start">
           <button
             type="button"
             onClick={() => setPlanMode('local')}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               planMode === 'local'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-[#a7c4b4] text-[#0f1a16]'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -183,9 +183,9 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
             type="button"
             onClick={() => setPlanMode('ai')}
             disabled={aiPlanWeeks.length === 0}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition disabled:opacity-50 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 ${
               planMode === 'ai'
-                ? 'bg-indigo-500 text-white'
+                ? 'bg-[#a7c4b4] text-[#0f1a16]'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -193,7 +193,7 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
           </button>
         </div>
 
-        <div className="flex-1 min-w-0 text-[11px] text-slate-400">
+        <div className="flex-1 min-w-0 text-xs text-slate-400">
           {usingAi ? (
             <>
               Built from your assessment and prerequisite data
@@ -218,7 +218,7 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
             type="button"
             onClick={buildAiPlan}
             disabled={aiBusy}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-60 transition shrink-0"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-60 transition shrink-0"
           >
             <IconBrain className="w-3.5 h-3.5" />
             {aiBusy ? 'Building 42-day plan…' : aiPlanWeeks.length ? 'Regenerate AI plan' : 'Generate AI plan'}
@@ -227,7 +227,7 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
           <button
             type="button"
             onClick={onOpenAccount}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 transition shrink-0"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] transition shrink-0"
           >
             <IconBrain className="w-3.5 h-3.5" />
             Sign in for AI plan
@@ -236,20 +236,20 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
       </div>
 
       {aiBusy && (
-        <div className="flex items-center gap-2 text-[11px] text-slate-400 px-1">
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-indigo-400" />
+        <div className="flex items-center gap-2 text-xs text-slate-400 px-1">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#a7c4b4]" />
           The planner is sequencing 42 days across your four subjects. This can take up to a minute.
         </div>
       )}
 
       {aiError && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
           {aiError}
         </div>
       )}
 
       {usingAi && cachedAiPlan?.plan?.summary && (
-        <p className="text-[11px] text-slate-400 px-1 leading-relaxed">
+        <p className="text-xs text-slate-400 px-1 leading-relaxed">
           {cachedAiPlan.plan.summary}
         </p>
       )}
@@ -269,16 +269,16 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
               onClick={() => setSelectedWeek(w.weekNumber)}
               className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between ${
                 isSelected
-                  ? 'border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500 shadow-md shadow-indigo-500/10'
-                  : 'border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-900'
+                  ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
+                  : 'border-white/[0.07] bg-white/[0.025] hover:border-white/[0.1] hover:bg-[#151b22]'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-100">Week {w.weekNumber}</span>
-                <span className="text-[10px] font-bold text-indigo-400">{wPct}%</span>
+                <span className="text-xs font-semibold text-slate-100">Week {w.weekNumber}</span>
+                <span className="text-xs font-bold text-[#a7c4b4]">{wPct}%</span>
               </div>
-              <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden mt-2 border border-slate-800">
-                <div style={{ width: `${wPct}%` }} className="h-full bg-indigo-500 transition-all" />
+              <div className="h-1.5 w-full bg-[#0e1319] rounded-full overflow-hidden mt-2 border border-white/[0.07]">
+                <div style={{ width: `${wPct}%` }} className="h-full bg-[#a7c4b4]/70 transition-all" />
               </div>
             </button>
           )
@@ -286,11 +286,11 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
       </div>
 
       {/* Active Week Milestone Banner */}
-      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+      <div className="p-4 rounded-2xl bg-[#151b22] border border-white/[0.07] flex items-center justify-between">
         <h2 className="text-sm font-bold text-slate-200">
           {currentWeekData.title}
         </h2>
-        <span className="text-[11px] text-slate-400">
+        <span className="text-xs text-slate-400">
           7 Days · Balanced across your 4 subjects
         </span>
       </div>
@@ -301,20 +301,20 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
           return (
             <div
               key={day.dayNumber}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 overflow-hidden"
+              className="rounded-2xl border border-white/[0.07] bg-white/[0.025] overflow-hidden"
             >
               {/* Day Header */}
-              <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800/80">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#151b22] border-b border-white/[0.07]">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-200">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
                     {day.dayName}
                   </span>
-                  <span className="text-[10px] text-slate-500 font-mono">
+                  <span className="text-xs text-slate-500 font-mono">
                     Day {day.dayNumber} ({day.dateStr})
                   </span>
                 </div>
 
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-xs font-semibold text-slate-400">
                   {day.sessions.length} study session{day.sessions.length > 1 ? 's' : ''}
                 </span>
               </div>
@@ -331,46 +331,46 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
                       key={session.id}
                       className={`p-4 rounded-xl border transition flex flex-col justify-between ${
                         isCompleted
-                          ? 'border-emerald-500/30 bg-emerald-500/5 opacity-80'
+                          ? 'border-[#a7c4b4]/25 bg-emerald-500/5 opacity-80'
                           : isRescheduled
                           ? 'border-amber-500/30 bg-amber-500/5'
-                          : 'border-slate-800 bg-slate-950/70 hover:border-slate-700 hover:bg-slate-950'
+                          : 'border-white/[0.07] bg-[#0e1319]/70 hover:border-white/[0.1] hover:bg-[#0e1319]'
                       }`}
                     >
                       <div>
                         {/* Session Top Bar */}
                         <div className="flex items-center justify-between mb-2">
-                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${subj?.badge} border ${subj?.border}`}>
+                          <span className={`text-xs font-semibold px-2 py-0.5 rounded ${subj?.badge} border ${subj?.border}`}>
                             {subj?.name}
                           </span>
 
                           <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-                            <span className="flex items-center gap-1 text-[11px]">
+                            <span className="flex items-center gap-1 text-xs">
                               <IconClock className="w-3.5 h-3.5 text-slate-500" />
                               {session.durationMinutes} mins
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">
+                            <span className="text-xs px-1.5 py-0.2 rounded bg-white/[0.06] text-slate-300">
                               {session.sessionType === 'mock' ? 'Mock Test' : session.sessionType === 'revision' ? 'Revision' : 'New Concept'}
                             </span>
                           </div>
                         </div>
 
                         {/* Topic Title */}
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-100 mt-1">
+                        <h4 className="text-sm font-semibold text-slate-100 mt-1">
                           {session.topicTitle}
                         </h4>
 
                         {/* Learning Objectives & Practice target */}
-                        <div className="mt-2.5 space-y-1.5 text-[11px] text-slate-400 bg-slate-900/60 p-2.5 rounded-lg border border-slate-800/60">
+                        <div className="mt-2.5 space-y-1.5 text-[13px] leading-relaxed text-slate-400 bg-white/[0.025] p-2.5 rounded-lg border border-white/[0.05]">
                           <div className="flex items-start gap-1.5">
-                            <IconTarget className="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5" />
+                            <IconTarget className="w-3.5 h-3.5 text-[#a7c4b4] shrink-0 mt-0.5" />
                             <span className="text-slate-300">
                               Target: Answer {session.targetQuestions} JAMB practice questions
                             </span>
                           </div>
                           {session.learningObjectives && session.learningObjectives.slice(0, 1).map((obj, i) => (
                             <div key={i} className="text-slate-400 flex items-start gap-1.5">
-                              <span className="text-emerald-400">•</span>
+                              <span className="text-slate-500">•</span>
                               <span className="line-clamp-2">{obj}</span>
                             </div>
                           ))}
@@ -378,15 +378,15 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
                       </div>
 
                       {/* Session Action Footer */}
-                      <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                      <div className="mt-4 pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2">
                         {/* Complete Toggle */}
                         <button
                           type="button"
                           onClick={() => toggleSessionCompletion(session.id, session)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                             isCompleted
-                              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                              : 'bg-slate-800 text-slate-300 hover:bg-emerald-500/20 hover:text-emerald-300'
+                              ? 'bg-[#a7c4b4] text-[#0f1a16]'
+                              : 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.1] hover:text-slate-100'
                           }`}
                         >
                           <IconCheck className="w-3.5 h-3.5 stroke-[3]" />
@@ -399,13 +399,13 @@ export default function StudyPlanner({ onOpenTopicLesson, onOpenAccount }) {
                             <button
                               type="button"
                               onClick={() => markRescheduled(session.id)}
-                              className="text-[11px] text-slate-400 hover:text-amber-400 px-2 py-1 rounded hover:bg-slate-800 transition"
+                              className="text-xs text-slate-400 hover:text-amber-300/90 px-2 py-1 rounded hover:bg-white/[0.06] transition"
                             >
                               Reschedule
                             </button>
                           )}
                           {isRescheduled && (
-                            <span className="text-[10px] text-amber-400 font-semibold px-2 py-0.5 rounded bg-amber-500/10">
+                            <span className="text-xs text-amber-300/90 font-semibold px-2 py-0.5 rounded bg-amber-500/10">
                               Rescheduled
                             </span>
                           )}

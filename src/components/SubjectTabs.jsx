@@ -27,16 +27,16 @@ export default function SubjectTabs({ active, onChange, states }) {
           >
             <div className="flex items-center gap-1.5">
               <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-              <span className="truncate text-[11px] font-semibold uppercase tracking-wide">
+              <span className="truncate text-xs font-semibold uppercase tracking-wide">
                 {s.name}
               </span>
             </div>
             <div className="mt-1.5 flex items-baseline justify-between">
               <span className="text-lg font-semibold tabular-nums text-slate-100">
                 {stats.masteryPct}
-                <span className="text-[10px] font-normal text-slate-500">%</span>
+                <span className="text-xs font-normal text-slate-500">%</span>
               </span>
-              <span className="text-[10px] tabular-nums text-slate-500">
+              <span className="text-xs tabular-nums text-slate-500">
                 {stats.done}/{stats.total}
               </span>
             </div>

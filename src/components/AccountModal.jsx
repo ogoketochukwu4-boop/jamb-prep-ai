@@ -104,15 +104,15 @@ export default function AccountModal({
       subtitle="Sign in for AI coaching and multi-device backup"
     >
       <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+        <div className="flex items-center gap-3 rounded-xl border border-white/[0.1] bg-[#0e1319] px-3 py-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 border border-[#a7c4b4]/25 text-emerald-300/90">
             <IconUser className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-slate-200">
               {authUser?.email || 'Local-only candidate'}
             </p>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
               <span className={`h-1.5 w-1.5 rounded-full ${statusColor(cloudStatus)}`} />
               <span>{statusLabel(cloudStatus)}</span>
               {lastSyncedAt ? (
@@ -125,7 +125,7 @@ export default function AccountModal({
         </div>
 
         {!cloudConfigured && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
             This build has no Supabase keys. Your data stays on this device. Add
             <code className="mx-1 rounded bg-black/30 px-1">VITE_SUPABASE_URL</code>
             and
@@ -140,7 +140,7 @@ export default function AccountModal({
               type="button"
               onClick={handleSync}
               disabled={busy || cloudStatus === 'syncing'}
-              className="w-full rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition"
+              className="w-full rounded-xl bg-[#a7c4b4] px-3 py-2.5 text-xs font-semibold text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-60 transition"
             >
               {cloudStatus === 'syncing' ? 'Syncing…' : 'Sync now'}
             </button>
@@ -151,7 +151,7 @@ export default function AccountModal({
                   await signOut()
                   setMessage('Signed out. Local data is untouched.')
                 }}
-                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 transition"
+                className="rounded-xl border border-white/[0.1] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] transition"
               >
                 Sign out
               </button>
@@ -162,14 +162,14 @@ export default function AccountModal({
                 className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                   confirmDelete
                     ? 'border-rose-500 bg-rose-500/15 text-rose-300'
-                    : 'border-slate-700 text-slate-300 hover:bg-slate-800'
+                    : 'border-white/[0.1] text-slate-300 hover:bg-white/[0.06]'
                 }`}
               >
                 {confirmDelete ? 'Tap again to delete' : 'Delete backup'}
               </button>
             </div>
-            <p className="flex items-start gap-1.5 text-[10px] text-slate-500">
-              <IconCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+            <p className="flex items-start gap-1.5 text-xs text-slate-500">
+              <IconCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-300/90" />
               Your four subjects, topic statuses, study sessions and mock results are
               merged automatically. Offline edits sync when you reconnect.
             </p>
@@ -178,7 +178,7 @@ export default function AccountModal({
 
         {cloudConfigured && !authUser && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3 text-[11px] text-indigo-200">
+            <div className="rounded-xl border border-[#a7c4b4]/25 bg-indigo-500/10 p-3 text-xs text-slate-300">
               Sign in with Google to unlock the AI diagnostic, AI lessons, the 42-day AI
               study plan and hard AI practice drills. AI calls are authenticated and run on
               Supabase, so provider keys and answer keys never reach this device.
@@ -188,12 +188,12 @@ export default function AccountModal({
               type="button"
               onClick={googleSignIn}
               disabled={busy}
-              className="w-full rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition"
+              className="w-full rounded-xl bg-[#a7c4b4] px-3 py-2.5 text-xs font-semibold text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-60 transition"
             >
               {busy ? 'Redirecting to Google…' : 'Sign in with Google'}
             </button>
 
-            <p className="text-[10px] leading-relaxed text-slate-500">
+            <p className="text-xs leading-relaxed text-slate-500">
               Your plan and assessment data are saved locally and synced to the cloud —
               the same data continues on another phone or laptop.
             </p>
@@ -202,10 +202,10 @@ export default function AccountModal({
 
         {(message || cloudError) && (
           <div
-            className={`flex items-start gap-2 rounded-xl border p-3 text-[11px] ${
+            className={`flex items-start gap-2 rounded-xl border p-3 text-xs ${
               cloudError
                 ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-                : 'border-slate-700 bg-slate-950 text-slate-300'
+                : 'border-white/[0.1] bg-[#0e1319] text-slate-300'
             }`}
           >
             {cloudError && (

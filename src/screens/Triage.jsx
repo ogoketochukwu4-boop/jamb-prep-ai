@@ -44,7 +44,7 @@ export default function Triage({ states, setStatus, bulkSetSection }) {
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
                 filter === f.id
                   ? 'bg-white/[0.1] text-slate-100'
                   : 'bg-white/[0.03] text-slate-500 hover:text-slate-300'
@@ -54,7 +54,7 @@ export default function Triage({ states, setStatus, bulkSetSection }) {
             </button>
           ))}
         </div>
-        <span className="shrink-0 text-[11px] tabular-nums text-slate-600">
+        <span className="shrink-0 text-xs tabular-nums text-slate-600">
           {visibleCount} shown
         </span>
       </div>
@@ -70,22 +70,22 @@ export default function Triage({ states, setStatus, bulkSetSection }) {
           return (
             <section key={section.id}>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   {section.name}
                 </h2>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] tabular-nums text-slate-600">
+                  <span className="text-xs tabular-nums text-slate-600">
                     {doneInSection}/{all.length}
                   </span>
                   <button
                     onClick={() => bulkSetSection(section.id, 'done')}
-                    className="rounded-md bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-slate-400 hover:bg-emerald-500/15 hover:text-emerald-300"
+                    className="rounded-md bg-white/[0.04] px-2 py-0.5 text-xs font-semibold text-slate-400 hover:bg-emerald-500/15 hover:text-emerald-300"
                   >
                     All done
                   </button>
                   <button
                     onClick={() => bulkSetSection(section.id, 'untriaged')}
-                    className="rounded-md bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-slate-500 hover:bg-white/[0.08]"
+                    className="rounded-md bg-white/[0.04] px-2 py-0.5 text-xs font-semibold text-slate-500 hover:bg-white/[0.08]"
                   >
                     Clear
                   </button>
@@ -115,7 +115,7 @@ export default function Triage({ states, setStatus, bulkSetSection }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5 text-[11px] text-slate-500">
+      <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5 text-xs text-slate-500">
         <span className="font-semibold text-slate-400">{subject?.name}</span> · {stats.done} done ·{' '}
         {stats.shaky} shaky · {stats.ignorant} ignorant · {stats.untriaged} untriaged
       </div>

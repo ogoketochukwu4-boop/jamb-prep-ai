@@ -70,17 +70,17 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
   }, [sessions])
 
   return (
-    <div className="space-y-6 pb-16 animate-pop">
+    <div className="screen">
       {/* Header */}
       <div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold mb-1.5">
+        <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
           <IconAward className="w-3.5 h-3.5" />
           Performance & Mastery Analytics
         </div>
-        <h1 className="text-xl md:text-2xl font-black text-slate-100 tracking-tight">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
           Readiness & Test History Dashboard
         </h1>
-        <p className="text-xs text-slate-400 mt-0.5">
+        <p className="mt-1 text-sm leading-relaxed text-slate-400">
           Data-driven metrics tracking syllabus mastery, timetable adherence, and mock scores.
         </p>
       </div>
@@ -88,56 +88,56 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Overall Readiness */}
-        <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-1">
+        <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400">
             <span>Overall Readiness</span>
-            <IconTarget className="w-4 h-4 text-emerald-400" />
+            <IconTarget className="w-4 h-4 text-emerald-300/90" />
           </div>
-          <div className="text-2xl font-black text-emerald-400">
+          <div className="text-2xl font-semibold text-emerald-300/90">
             {stats.readiness}%
           </div>
-          <span className="text-[10px] text-slate-500 block">Weighted mastery across 4 subjects</span>
+          <span className="text-xs text-slate-500 block">Weighted mastery across 4 subjects</span>
         </div>
 
         {/* Mastered Topics */}
-        <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-1">
+        <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400">
             <span>Topics Mastered</span>
-            <IconCheckCircle className="w-4 h-4 text-emerald-400" />
+            <IconCheckCircle className="w-4 h-4 text-emerald-300/90" />
           </div>
-          <div className="text-2xl font-black text-slate-100">
+          <div className="text-2xl font-semibold text-slate-100">
             {stats.learnt} <span className="text-xs font-normal text-slate-500">/ {stats.total}</span>
           </div>
-          <span className="text-[10px] text-slate-500 block">Marked as fully understood</span>
+          <span className="text-xs text-slate-500 block">Marked as fully understood</span>
         </div>
 
         {/* Sessions Completed */}
-        <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-1">
+        <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400">
             <span>Study Sessions</span>
-            <IconClock className="w-4 h-4 text-indigo-400" />
+            <IconClock className="w-4 h-4 text-slate-300" />
           </div>
-          <div className="text-2xl font-black text-slate-100">
+          <div className="text-2xl font-semibold text-slate-100">
             {completedSessionsCount}
           </div>
-          <span className="text-[10px] text-slate-500 block">Completed study schedule blocks</span>
+          <span className="text-xs text-slate-500 block">Completed study schedule blocks</span>
         </div>
 
         {/* Mocks Taken */}
-        <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-1">
+        <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400">
             <span>Mocks Taken</span>
-            <IconMonitor className="w-4 h-4 text-sky-400" />
+            <IconMonitor className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-2xl font-black text-slate-100">
+          <div className="text-2xl font-semibold text-slate-100">
             {mocks.length}
           </div>
-          <span className="text-[10px] text-slate-500 block">Simulations recorded</span>
+          <span className="text-xs text-slate-500 block">Simulations recorded</span>
         </div>
       </div>
 
       {/* Subject-Specific Visual Performance Bars */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-4">
         <h3 className="text-sm font-bold text-slate-100">Subject-by-Subject Readiness Comparison</h3>
 
         <div className="space-y-4">
@@ -145,14 +145,14 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
             <div key={ss.subject.id} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-200">{ss.subject.name}</span>
-                <span className="font-extrabold text-emerald-400">{ss.readiness}%</span>
+                <span className="font-semibold text-emerald-300/90">{ss.readiness}%</span>
               </div>
 
               {/* Stacked Bar */}
-              <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden flex border border-slate-800">
+              <div className="h-3 w-full bg-[#0e1319] rounded-full overflow-hidden flex border border-white/[0.07]">
                 <div
                   style={{ width: `${(ss.learnt / (ss.total || 1)) * 100}%` }}
-                  className="bg-emerald-500 transition-all"
+                  className="bg-[#a7c4b4]/70 transition-all"
                   title={`Learnt: ${ss.learnt}`}
                 />
                 <div
@@ -167,7 +167,7 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
                 />
               </div>
 
-              <div className="flex justify-between text-[10px] text-slate-500">
+              <div className="flex justify-between text-xs text-slate-500">
                 <span>{ss.learnt} learnt</span>
                 <span>{ss.needsWork} need work</span>
                 <span>{ss.yetToLearn} yet to learn</span>
@@ -178,13 +178,13 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
       </div>
 
       {/* CBT Mock Examination History */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100">CBT Simulation History</h3>
           <button
             type="button"
             onClick={onNavigateToCBT}
-            className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+            className="text-xs font-bold text-emerald-300/90 hover:text-emerald-300"
           >
             Launch New CBT Mock →
           </button>
@@ -195,24 +195,24 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
             {mocks.map((m, idx) => (
               <div
                 key={m.id || idx}
-                className="p-3.5 rounded-xl border border-slate-800 bg-slate-950 flex items-center justify-between"
+                className="p-3.5 rounded-xl border border-white/[0.07] bg-[#0e1319] flex items-center justify-between"
               >
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-slate-200">
                       {m.examMode === 'full' ? 'Full 4-Subject UTME Mock' : 'Single Subject Drill'}
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-xs text-slate-500">
                       {new Date(m.submittedAt || Date.now()).toLocaleDateString()}
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     {m.totalCorrect} correct · {m.totalIncorrect} incorrect · {Math.round((m.timeSpentSeconds || 0) / 60)} mins
                   </span>
                 </div>
 
                 <div className="text-right">
-                  <span className="text-lg font-black text-emerald-400">
+                  <span className="text-lg font-semibold text-emerald-300/90">
                     {m.totalScore}{' '}
                     <span className="text-xs font-normal text-slate-500">/ {m.maxScore}</span>
                   </span>
@@ -221,12 +221,12 @@ export default function AnalyticsDashboard({ onNavigateToSyllabus, onNavigateToC
             ))}
           </div>
         ) : (
-          <div className="text-center py-8 rounded-xl border border-dashed border-slate-800 space-y-2">
+          <div className="text-center py-8 rounded-xl border border-dashed border-white/[0.07] space-y-2">
             <p className="text-xs text-slate-400 font-medium">No CBT mock tests taken yet.</p>
             <button
               type="button"
               onClick={onNavigateToCBT}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] transition"
             >
               Take Your First CBT Mock
             </button>

@@ -17,7 +17,7 @@ import {
 const SEVERITY_STYLE = {
   critical: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
   moderate: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-  low: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+  low: 'bg-sky-500/20 text-slate-300 border-[#a7c4b4]/25',
 }
 
 export default function AIDiagnostic({
@@ -71,18 +71,18 @@ export default function AIDiagnostic({
     analysis.whatIDontKnowYet.length
 
   return (
-    <div className="space-y-6 pb-16 animate-pop">
+    <div className="screen">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold mb-1.5">
+          <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
             <IconBrain className="w-3.5 h-3.5" />
             Adaptive Knowledge Diagnosis
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-100 tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
             AI Knowledge Diagnostic & Gap Analysis
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
             Algorithmic audit of your understanding across all 4 chosen subjects.
           </p>
         </div>
@@ -90,27 +90,27 @@ export default function AIDiagnostic({
         <button
           type="button"
           onClick={onNavigateToSyllabus}
-          className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+          className="px-4 py-2 rounded-xl text-xs font-bold bg-white/[0.06] hover:bg-white/[0.1] text-slate-200 transition"
         >
           Update Assessments →
         </button>
       </div>
 
       {/* Live AI diagnosis through the authenticated Supabase Edge Function */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-slate-900/60 to-slate-900/60 p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5">
-            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+            <div className="shrink-0 rounded-xl border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 p-2 text-[#b6d1c2]">
               <IconBrain className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-100">Live AI Diagnosis</h2>
-                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-100">Live AI Diagnosis</h2>
+                <span className="rounded border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 px-1.5 py-0.5 text-xs font-medium text-[#b6d1c2]">
                   Gemini-class reasoning
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="mt-1 text-sm leading-relaxed text-slate-400">
                 Prerequisite-aware diagnosis of your synced assessments, generated on Supabase.
               </p>
             </div>
@@ -121,7 +121,7 @@ export default function AIDiagnostic({
               type="button"
               onClick={runAiDiagnosis}
               disabled={aiBusy}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-60 transition shrink-0"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-60 transition shrink-0"
             >
               {aiBusy ? 'Analysing your gaps…' : ai ? 'Re-run AI diagnosis' : 'Run AI diagnosis'}
             </button>
@@ -129,7 +129,7 @@ export default function AIDiagnostic({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition shrink-0"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] transition shrink-0"
             >
               Sign in to run AI
             </button>
@@ -137,20 +137,20 @@ export default function AIDiagnostic({
         </div>
 
         {aiBusy && (
-          <div className="flex items-center gap-2 text-[11px] text-slate-400">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400" />
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#a7c4b4]" />
             The examiner is reading your prerequisite graph. This usually takes 10–30 seconds.
           </div>
         )}
 
         {aiError && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
             {aiError}
           </div>
         )}
 
         {!authUser && !aiError && (
-          <p className="text-[11px] text-slate-400">
+          <p className="text-xs text-slate-400">
             AI calls are authenticated and run on the server, so answer keys and provider
             keys never reach the browser. Sign in with the account button in the header.
           </p>
@@ -158,13 +158,13 @@ export default function AIDiagnostic({
 
         {ai && (
           <div className="space-y-4">
-            <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
+            <p className="text-xs text-slate-300 leading-relaxed bg-[#0e1319]/70 p-3.5 rounded-xl border border-white/[0.07]">
               {ai.summary}
             </p>
 
             {ai.weakSubjects?.length > 0 && (
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
                   Subject readiness verdict
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -173,17 +173,17 @@ export default function AIDiagnostic({
                     return (
                       <div
                         key={item.subjectId}
-                        className="p-3 rounded-xl border border-slate-800 bg-slate-950/70 space-y-1"
+                        className="p-3 rounded-xl border border-white/[0.07] bg-[#0e1319]/70 space-y-1"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-slate-200">
                             {subject?.name || item.subjectId}
                           </span>
-                          <span className="text-xs font-black text-amber-400">
+                          <span className="text-xs font-semibold text-amber-300/90">
                             {Math.round(item.readiness)}%
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 leading-snug">{item.reason}</p>
+                        <p className="text-xs text-slate-400 leading-snug">{item.reason}</p>
                       </div>
                     )
                   })}
@@ -193,7 +193,7 @@ export default function AIDiagnostic({
 
             {ai.prerequisiteBlockers?.length > 0 && (
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-rose-300 mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-rose-300 mb-2">
                   Prerequisite blockers found by the AI
                 </h3>
                 <div className="space-y-2">
@@ -202,18 +202,18 @@ export default function AIDiagnostic({
                       key={blocker.topicId}
                       type="button"
                       onClick={() => onOpenLesson(blocker.topicId)}
-                      className="w-full text-left p-3 rounded-xl border border-rose-500/25 bg-slate-950/70 hover:border-rose-500/50 transition"
+                      className="w-full text-left p-3 rounded-xl border border-rose-500/25 bg-[#0e1319]/70 hover:border-rose-500/50 transition"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-rose-300">
                           {topicName(blocker.topicId)}
                         </span>
-                        <span className="text-[10px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           blocks {blocker.blockedTopicIds?.length || 0} topic
                           {(blocker.blockedTopicIds?.length || 0) === 1 ? '' : 's'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">{blocker.reason}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">{blocker.reason}</p>
                     </button>
                   ))}
                 </div>
@@ -222,27 +222,27 @@ export default function AIDiagnostic({
 
             {ai.knowledgeGapClusters?.length > 0 && (
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
                   Knowledge gap clusters
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {ai.knowledgeGapClusters.map((cluster) => (
                     <div
                       key={cluster.id}
-                      className="p-3 rounded-xl border border-slate-800 bg-slate-950/70 space-y-1.5"
+                      className="p-3 rounded-xl border border-white/[0.07] bg-[#0e1319]/70 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-200">{cluster.name}</span>
                         <span
-                          className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                          className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded border ${
                             SEVERITY_STYLE[cluster.severity] || SEVERITY_STYLE.low
                           }`}
                         >
                           {cluster.severity}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">{cluster.advice}</p>
-                      <span className="text-[10px] text-slate-500">
+                      <p className="text-xs text-slate-400 leading-snug">{cluster.advice}</p>
+                      <span className="text-xs text-slate-500">
                         {cluster.topicIds?.length || 0} topics
                       </span>
                     </div>
@@ -253,7 +253,7 @@ export default function AIDiagnostic({
 
             {ai.studyRecommendations?.length > 0 && (
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
                   What the AI says to study next
                 </h3>
                 <div className="space-y-1.5">
@@ -262,15 +262,15 @@ export default function AIDiagnostic({
                       key={`${item.topicId}-${index}`}
                       type="button"
                       onClick={() => onOpenLesson(item.topicId)}
-                      className="w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-950/70 hover:border-emerald-500/40 transition flex items-start gap-2"
+                      className="w-full text-left p-2.5 rounded-xl border border-white/[0.07] bg-[#0e1319]/70 hover:border-[#a7c4b4]/25 transition flex items-start gap-2"
                     >
                       <span
-                        className={`mt-0.5 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                        className={`mt-0.5 text-xs font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
                           item.priority === 'urgent'
                             ? 'bg-rose-500/20 text-rose-300'
                             : item.priority === 'high'
                             ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-slate-800 text-slate-300'
+                            : 'bg-white/[0.06] text-slate-300'
                         }`}
                       >
                         {item.priority}
@@ -279,7 +279,7 @@ export default function AIDiagnostic({
                         <span className="block text-xs font-bold text-slate-200">
                           {topicName(item.topicId)}
                         </span>
-                        <span className="block text-[11px] text-slate-400">{item.action}</span>
+                        <span className="block text-xs text-slate-400">{item.action}</span>
                       </span>
                     </button>
                   ))}
@@ -287,7 +287,7 @@ export default function AIDiagnostic({
               </div>
             )}
 
-            <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-800">
+            <p className="text-xs text-slate-500 pt-1 border-t border-white/[0.07]">
               Generated {ai.generatedAt ? new Date(ai.generatedAt).toLocaleString() : 'just now'}
               {ai.provider === 'deterministic'
                 ? ' · rule-based diagnosis (AI unavailable)'
@@ -301,8 +301,8 @@ export default function AIDiagnostic({
 
       {/* Untriaged Alert if low assessed */}
       {totalAssessed < 10 && (
-        <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 flex items-start gap-3">
-          <IconAlertTriangle className="w-5 h-5 shrink-0 text-indigo-400 mt-0.5" />
+        <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] text-slate-300 flex items-start gap-3">
+          <IconAlertTriangle className="w-5 h-5 shrink-0 text-slate-300 mt-0.5" />
           <div className="text-xs space-y-1">
             <p className="font-bold text-slate-100">
               Only {totalAssessed} of {analysis.totalTopics} topics assessed so far!
@@ -321,22 +321,22 @@ export default function AIDiagnostic({
           onClick={() => setActiveTab('know')}
           className={`cursor-pointer p-4 rounded-2xl border transition ${
             activeTab === 'know'
-              ? 'border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500'
-              : 'border-slate-800 bg-slate-900/60 hover:border-emerald-500/40'
+              ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
+              : 'border-white/[0.07] bg-white/[0.025] hover:border-[#a7c4b4]/25'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-300/90">
               Category A
             </span>
-            <IconCheckCircle className="w-5 h-5 text-emerald-400" />
+            <IconCheckCircle className="w-5 h-5 text-emerald-300/90" />
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-slate-100">{analysis.whatIKnow.length}</span>
+            <span className="text-2xl font-semibold text-slate-100">{analysis.whatIKnow.length}</span>
             <span className="text-xs text-slate-400 ml-1.5">topics</span>
           </div>
           <h3 className="text-sm font-bold text-slate-200 mt-1">What I Know</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
             Understood and ready for timed past-question validation.
           </p>
         </div>
@@ -346,22 +346,22 @@ export default function AIDiagnostic({
           onClick={() => setActiveTab('need_work')}
           className={`cursor-pointer p-4 rounded-2xl border transition ${
             activeTab === 'need_work'
-              ? 'border-amber-500 bg-amber-500/15 ring-1 ring-amber-500'
-              : 'border-slate-800 bg-slate-900/60 hover:border-amber-500/40'
+              ? 'border-amber-400/40 bg-amber-400/10 ring-1 ring-amber-400/20'
+              : 'border-white/[0.07] bg-white/[0.025] hover:border-amber-400/30'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
               Category B
             </span>
-            <IconAlertTriangle className="w-5 h-5 text-amber-400" />
+            <IconAlertTriangle className="w-5 h-5 text-amber-300/90" />
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-slate-100">{analysis.whatINeedToWorkOn.length}</span>
+            <span className="text-2xl font-semibold text-slate-100">{analysis.whatINeedToWorkOn.length}</span>
             <span className="text-xs text-slate-400 ml-1.5">topics</span>
           </div>
           <h3 className="text-sm font-bold text-slate-200 mt-1">What I Need to Work On</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
             Shaky grasp. High-yield revision needed to eliminate marks loss.
           </p>
         </div>
@@ -371,34 +371,34 @@ export default function AIDiagnostic({
           onClick={() => setActiveTab('dont_know')}
           className={`cursor-pointer p-4 rounded-2xl border transition ${
             activeTab === 'dont_know'
-              ? 'border-rose-500 bg-rose-500/15 ring-1 ring-rose-500'
-              : 'border-slate-800 bg-slate-900/60 hover:border-rose-500/40'
+              ? 'border-rose-400/40 bg-rose-400/10 ring-1 ring-rose-400/20'
+              : 'border-white/[0.07] bg-white/[0.025] hover:border-rose-400/30'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-rose-300/90">
               Category C
             </span>
-            <IconClock className="w-5 h-5 text-rose-400" />
+            <IconClock className="w-5 h-5 text-rose-300/90" />
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-slate-100">{analysis.whatIDontKnowYet.length}</span>
+            <span className="text-2xl font-semibold text-slate-100">{analysis.whatIDontKnowYet.length}</span>
             <span className="text-xs text-slate-400 ml-1.5">topics</span>
           </div>
           <h3 className="text-sm font-bold text-slate-200 mt-1">What I Don't Know Yet</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
             Unlearnt curriculum items requiring structured concept teaching.
           </p>
         </div>
       </div>
 
       {/* Tabs Switcher for detailed view */}
-      <div className="flex gap-2 overflow-x-auto pb-1 border-b border-slate-800 text-xs font-bold">
+      <div className="flex gap-2 overflow-x-auto pb-1 border-b border-white/[0.07] text-xs font-bold">
         <button
           type="button"
           onClick={() => setActiveTab('summary')}
           className={`px-3 py-2 rounded-lg transition ${
-            activeTab === 'summary' ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'summary' ? 'bg-white/[0.06] text-slate-100' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           Diagnostic Summary & Priorities
@@ -407,7 +407,7 @@ export default function AIDiagnostic({
           type="button"
           onClick={() => setActiveTab('know')}
           className={`px-3 py-2 rounded-lg transition ${
-            activeTab === 'know' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-emerald-400'
+            activeTab === 'know' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-emerald-200'
           }`}
         >
           Learnt ({analysis.whatIKnow.length})
@@ -416,7 +416,7 @@ export default function AIDiagnostic({
           type="button"
           onClick={() => setActiveTab('need_work')}
           className={`px-3 py-2 rounded-lg transition ${
-            activeTab === 'need_work' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-amber-400'
+            activeTab === 'need_work' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-amber-300/90'
           }`}
         >
           Needs Work ({analysis.whatINeedToWorkOn.length})
@@ -425,7 +425,7 @@ export default function AIDiagnostic({
           type="button"
           onClick={() => setActiveTab('dont_know')}
           className={`px-3 py-2 rounded-lg transition ${
-            activeTab === 'dont_know' ? 'bg-rose-500/20 text-rose-300' : 'text-slate-400 hover:text-rose-400'
+            activeTab === 'dont_know' ? 'bg-rose-500/20 text-rose-300' : 'text-slate-400 hover:text-rose-300/90'
           }`}
         >
           Yet to Learn ({analysis.whatIDontKnowYet.length})
@@ -436,9 +436,9 @@ export default function AIDiagnostic({
       {activeTab === 'summary' && (
         <div className="space-y-6">
           {/* Section: Recommended What to Study First */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-300/90">
                 <IconFlame className="w-4 h-4" />
               </div>
               <div>
@@ -451,27 +451,27 @@ export default function AIDiagnostic({
               {analysis.studyPriorityQueue.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="p-3 rounded-xl border border-slate-800 bg-slate-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-700 transition"
+                  className="p-3 rounded-xl border border-white/[0.07] bg-[#0e1319] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-white/[0.1] transition"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-black text-slate-500 w-5">#{idx + 1}</span>
+                    <span className="text-xs font-semibold text-slate-500 w-5">#{idx + 1}</span>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-200">{item.title}</span>
-                        <span className="text-[10px] font-mono font-bold text-slate-400">({item.id})</span>
+                        <span className="text-xs font-mono font-bold text-slate-400">({item.id})</span>
                       </div>
-                      <span className="text-[11px] text-slate-400 line-clamp-1">{item.scope}</span>
+                      <span className="text-xs text-slate-400 line-clamp-1">{item.scope}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                         item.priorityLevel.includes('Urgent')
                           ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                           : item.priorityLevel.includes('Revision')
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-[#a7c4b4]/25'
                       }`}
                     >
                       {item.priorityLevel}
@@ -486,7 +486,7 @@ export default function AIDiagnostic({
           {analysis.criticalFoundations.length > 0 && (
             <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <IconAlertTriangle className="w-5 h-5 text-rose-400" />
+                <IconAlertTriangle className="w-5 h-5 text-rose-300/90" />
                 <h3 className="text-sm font-bold text-rose-200">
                   Critical Foundational Weaknesses Detected ({analysis.criticalFoundations.length})
                 </h3>
@@ -499,17 +499,17 @@ export default function AIDiagnostic({
                 {analysis.criticalFoundations.map((cf, i) => (
                   <div
                     key={i}
-                    className="p-3.5 rounded-xl border border-rose-500/20 bg-slate-950 space-y-1.5"
+                    className="p-3.5 rounded-xl border border-rose-500/20 bg-[#0e1319] space-y-1.5"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-rose-300 font-mono">
                         {cf.blockerTopic.id}: {cf.blockerTopic.title}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 font-semibold">
+                      <span className="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300/90 font-semibold">
                         Foundational Blocker
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-snug">{cf.reason}</p>
+                    <p className="text-xs text-slate-400 leading-snug">{cf.reason}</p>
                   </div>
                 ))}
               </div>
@@ -517,19 +517,19 @@ export default function AIDiagnostic({
           )}
 
           {/* Section: Subject Weakness Ranking */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-4">
             <h3 className="text-sm font-bold text-slate-100">Subject Readiness Diagnostic</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {analysis.weakSubjects.map((sm) => (
-                <div key={sm.subject.id} className="p-3.5 rounded-xl border border-slate-800 bg-slate-950 space-y-2">
+                <div key={sm.subject.id} className="p-3.5 rounded-xl border border-white/[0.07] bg-[#0e1319] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-200">{sm.subject.name}</span>
-                    <span className="text-xs font-black text-emerald-400">{sm.readinessPercent}%</span>
+                    <span className="text-xs font-semibold text-emerald-300/90">{sm.readinessPercent}%</span>
                   </div>
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden flex">
+                  <div className="h-2 w-full bg-[#151b22] rounded-full overflow-hidden flex">
                     <div
                       style={{ width: `${(sm.learnt / (sm.total || 1)) * 100}%` }}
-                      className="bg-emerald-500"
+                      className="bg-[#a7c4b4]/70"
                     />
                     <div
                       style={{ width: `${(sm.needsWork / (sm.total || 1)) * 100}%` }}
@@ -540,7 +540,7 @@ export default function AIDiagnostic({
                       className="bg-rose-500"
                     />
                   </div>
-                  <div className="flex justify-between text-[10px] text-slate-400 pt-1">
+                  <div className="flex justify-between text-xs text-slate-400 pt-1">
                     <span>{sm.learnt} learnt</span>
                     <span>{sm.needsWork} need work</span>
                     <span>{sm.yetToLearn} yet to learn</span>
@@ -552,19 +552,19 @@ export default function AIDiagnostic({
 
           {/* Section: Knowledge Gap Clusters */}
           {analysis.clusters.length > 0 && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+            <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-3">
               <h3 className="text-sm font-bold text-slate-100">Related Knowledge Gap Clusters</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {analysis.clusters.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl border border-slate-800 bg-slate-950 space-y-2">
+                  <div key={c.id} className="p-4 rounded-xl border border-white/[0.07] bg-[#0e1319] space-y-2">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-bold text-slate-200">{c.name}</h4>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                      <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
                         {c.severity} Gap
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-snug">{c.advice}</p>
-                    <span className="text-[10px] text-slate-500 block pt-1">
+                    <p className="text-xs text-slate-400 leading-snug">{c.advice}</p>
+                    <span className="text-xs text-slate-500 block pt-1">
                       {c.topics.length} related topics require coordinated study.
                     </span>
                   </div>
@@ -581,16 +581,16 @@ export default function AIDiagnostic({
           {analysis.whatIKnow.map((t) => (
             <div
               key={t.id}
-              className="p-3.5 rounded-xl border border-slate-800 bg-slate-900/50 flex items-center justify-between gap-3"
+              className="p-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] flex items-center justify-between gap-3"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold font-mono text-emerald-400">{t.id}</span>
+                  <span className="text-xs font-bold font-mono text-emerald-300/90">{t.id}</span>
                   <span className="text-xs font-bold text-slate-200">{t.title}</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">{t.scope}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{t.scope}</p>
               </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-[#a7c4b4]/25 shrink-0">
                 Marked Learnt
               </span>
             </div>
@@ -609,16 +609,16 @@ export default function AIDiagnostic({
           {analysis.whatINeedToWorkOn.map((t) => (
             <div
               key={t.id}
-              className="p-3.5 rounded-xl border border-slate-800 bg-slate-900/50 flex items-center justify-between gap-3"
+              className="p-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] flex items-center justify-between gap-3"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold font-mono text-amber-400">{t.id}</span>
+                  <span className="text-xs font-bold font-mono text-amber-300/90">{t.id}</span>
                   <span className="text-xs font-bold text-slate-200">{t.title}</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">{t.scope}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{t.scope}</p>
               </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
                 Needs Work
               </span>
             </div>
@@ -637,16 +637,16 @@ export default function AIDiagnostic({
           {analysis.whatIDontKnowYet.map((t) => (
             <div
               key={t.id}
-              className="p-3.5 rounded-xl border border-slate-800 bg-slate-900/50 flex items-center justify-between gap-3"
+              className="p-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] flex items-center justify-between gap-3"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold font-mono text-rose-400">{t.id}</span>
+                  <span className="text-xs font-bold font-mono text-rose-300/90">{t.id}</span>
                   <span className="text-xs font-bold text-slate-200">{t.title}</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">{t.scope}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{t.scope}</p>
               </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
                 Yet to Learn
               </span>
             </div>

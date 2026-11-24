@@ -30,7 +30,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full ${width} animate-pop rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#111a2e] shadow-2xl max-h-[92vh] flex flex-col`}
+        className={`relative w-full ${width} animate-pop rounded-t-2xl sm:rounded-2xl border border-white/[0.08] bg-[#151b22] max-h-[92vh] flex flex-col`}
       >
         <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-white/5">
           <div>

@@ -159,16 +159,16 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
   }
 
   return (
-    <div className="space-y-6 pb-16 animate-pop">
+    <div className="screen">
       {/* ── PHASE 1: SETUP SCREEN ──────────────────────────────── */}
       {examPhase === 'setup' && (
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-400 text-xs font-bold">
+            <div className="eyebrow border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
               <IconMonitor className="w-3.5 h-3.5" />
               Realistic UTME CBT Simulation
             </div>
-            <h1 className="text-2xl font-black text-slate-100 tracking-tight">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-100 sm:text-3xl">
               Computer-Based Testing Engine
             </h1>
             <p className="text-xs text-slate-400">
@@ -176,7 +176,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             </p>
           </div>
 
-          <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/80 space-y-6 shadow-xl">
+          <div className="p-6 rounded-2xl border border-white/[0.07] bg-white/[0.03] space-y-6">
             {/* Exam Mode Choice */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -188,12 +188,12 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   onClick={() => setExamMode('full')}
                   className={`p-4 rounded-xl border text-left transition ${
                     examMode === 'full'
-                      ? 'border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500'
-                      : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                      ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
+                      : 'border-white/[0.07] bg-[#0e1319] hover:border-white/[0.1]'
                   }`}
                 >
                   <h4 className="text-xs font-bold text-slate-200">Full 4-Subject UTME Mock</h4>
-                  <p className="text-[11px] text-slate-400 mt-1">
+                  <p className="text-xs text-slate-400 mt-1">
                     All 4 active subjects (English + 3 choices) simulated in one sitting.
                   </p>
                 </button>
@@ -203,12 +203,12 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   onClick={() => setExamMode('single')}
                   className={`p-4 rounded-xl border text-left transition ${
                     examMode === 'single'
-                      ? 'border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500'
-                      : 'border-slate-800 bg-slate-950 hover:border-slate-700'
+                      ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
+                      : 'border-white/[0.07] bg-[#0e1319] hover:border-white/[0.1]'
                   }`}
                 >
                   <h4 className="text-xs font-bold text-slate-200">Single Subject Drill</h4>
-                  <p className="text-[11px] text-slate-400 mt-1">
+                  <p className="text-xs text-slate-400 mt-1">
                     Focused intensive testing on one specific subject.
                   </p>
                 </button>
@@ -229,8 +229,8 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                       onClick={() => setSelectedSingleSubject(s.id)}
                       className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
                         selectedSingleSubject === s.id
-                          ? 'border-sky-500 bg-sky-500/20 text-sky-300'
-                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+                          ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-[#cfe3d8]'
+                          : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {s.short}
@@ -257,8 +257,8 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                     onClick={() => setDurationMinutes(dur.val)}
                     className={`p-3 rounded-xl border text-center text-xs font-bold transition ${
                       durationMinutes === dur.val
-                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
-                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+                        ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-emerald-300'
+                        : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {dur.label}
@@ -268,9 +268,9 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             </div>
 
             {/* UTME Instructions */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs text-slate-400">
+            <div className="p-4 rounded-xl bg-[#0e1319] border border-white/[0.07] space-y-2 text-xs text-slate-400">
               <h4 className="font-bold text-slate-300">UTME CBT System Rules:</h4>
-              <ul className="space-y-1 list-disc list-inside text-[11px] leading-relaxed">
+              <ul className="space-y-1 list-disc list-inside text-xs leading-relaxed">
                 <li>Use options A, B, C, D to answer questions.</li>
                 <li>You can flag difficult questions to review before submitting.</li>
                 <li>The exam will automatically submit when the countdown expires.</li>
@@ -281,7 +281,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             <button
               type="button"
               onClick={handleStartExam}
-              className="w-full py-3.5 rounded-xl text-sm font-extrabold bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-xl text-sm font-semibold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] transition flex items-center justify-center gap-2"
             >
               <IconMonitor className="w-5 h-5" />
               <span>Launch Computer-Based Test</span>
@@ -294,7 +294,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
       {examPhase === 'active' && currentQuestion && (
         <div className="space-y-4">
           {/* Top Live Bar: Subject Tabs, Timer & Submit */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+          <div className="p-3 sm:p-4 rounded-2xl bg-[#151b22] border border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
             {/* Subject Selector Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               {activeSubjects.map((s) => {
@@ -310,7 +310,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
                       isCurrent
                         ? `${s.badge} border ${s.border}`
-                        : 'bg-slate-950 text-slate-400 hover:text-slate-200'
+                        : 'bg-[#0e1319] text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <span>{s.short}</span>
@@ -321,10 +321,10 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
 
             {/* Countdown Timer */}
             <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-mono text-sm font-black border ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-mono text-sm font-semibold border ${
                 timeRemaining < 300
                   ? 'bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse'
-                  : 'bg-slate-950 border-slate-800 text-emerald-400'
+                  : 'bg-[#0e1319] border-white/[0.07] text-emerald-300/90'
               }`}
             >
               <IconClock className="w-4 h-4" />
@@ -335,7 +335,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             <button
               type="button"
               onClick={() => setShowSubmitModal(true)}
-              className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 transition"
+              className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-400/15 text-rose-200 border border-rose-400/30 hover:bg-rose-600 transition"
             >
               Submit Exam
             </button>
@@ -344,24 +344,24 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
           {/* Main Question & Palette Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
             {/* Question Workspace (3 cols) */}
-            <div className="lg:col-span-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6 space-y-6 flex flex-col justify-between min-h-[420px]">
+            <div className="lg:col-span-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5 sm:p-6 space-y-6 flex flex-col justify-between min-h-[420px]">
               <div className="space-y-4">
                 {/* Question Meta */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/[0.06] text-slate-200">
                       Question {currentIndex + 1} of {questions.length}
                     </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${currentSubjectObj?.badge}`}>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${currentSubjectObj?.badge}`}>
                       {currentSubjectObj?.name}
                     </span>
                   </div>
 
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       currentQuestion.sourceType === 'official_past_question'
-                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                        : 'bg-slate-800 text-slate-400'
+                        ? 'bg-indigo-500/20 text-slate-300 border border-[#a7c4b4]/25'
+                        : 'bg-white/[0.06] text-slate-400'
                     }`}
                   >
                     {currentQuestion.sourceType === 'official_past_question'
@@ -392,15 +392,15 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                         onClick={() => selectOption(opt.key)}
                         className={`w-full p-3.5 sm:p-4 rounded-xl border text-left text-xs sm:text-sm font-medium transition flex items-center gap-3.5 ${
                           isSelected
-                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500 font-bold'
-                            : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                            ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-emerald-200 ring-1 ring-[#a7c4b4]/30 font-bold'
+                            : 'border-white/[0.07] bg-[#0e1319] text-slate-300 hover:border-white/[0.1] hover:bg-[#151b22]'
                         }`}
                       >
                         <span
                           className={`h-7 w-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
                             isSelected
-                              ? 'bg-emerald-500 text-slate-950'
-                              : 'bg-slate-800 text-slate-400'
+                              ? 'bg-[#a7c4b4] text-[#0f1a16]'
+                              : 'bg-white/[0.06] text-slate-400'
                           }`}
                         >
                           {opt.key}
@@ -413,12 +413,12 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
               </div>
 
               {/* Bottom Nav Controls */}
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-2">
+              <div className="pt-4 border-t border-white/[0.07] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={currentIndex === 0}
                   onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-30 transition flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-white/[0.06] text-slate-300 hover:bg-white/[0.1] disabled:opacity-30 transition flex items-center gap-1.5"
                 >
                   <IconChevronLeft className="w-4 h-4" />
                   <span>Previous</span>
@@ -430,7 +430,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
                     flagged[currentQuestion.id]
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                      : 'bg-[#0e1319] text-slate-400 border-white/[0.07] hover:text-slate-200'
                   }`}
                 >
                   {flagged[currentQuestion.id] ? '★ Flagged' : '☆ Mark for Review'}
@@ -440,7 +440,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   type="button"
                   disabled={currentIndex === questions.length - 1}
                   onClick={() => setCurrentIndex((prev) => Math.min(questions.length - 1, prev + 1))}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-30 transition flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-30 transition flex items-center gap-1.5"
                 >
                   <span>Next</span>
                   <IconChevronRight className="w-4 h-4" />
@@ -449,12 +449,12 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             </div>
 
             {/* Question Number Palette (1 col) */}
-            <div className="lg:col-span-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+            <div className="lg:col-span-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Question Palette
                 </h4>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   {Object.keys(answers).length}/{questions.length} answered
                 </span>
               </div>
@@ -473,14 +473,14 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                       onClick={() => setCurrentIndex(idx)}
                       className={`h-8 rounded-lg text-xs font-bold transition flex items-center justify-center ${
                         isCurrent
-                          ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-900'
+                          ? 'ring-2 ring-[#a7c4b4]/50 ring-offset-2 ring-offset-[#0e1319]'
                           : ''
                       } ${
                         isFlag
                           ? 'bg-amber-500 text-slate-950'
                           : isAnswered
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-950 text-slate-400 hover:bg-slate-800'
+                          ? 'bg-[#a7c4b4] text-[#0f1a16]'
+                          : 'bg-[#0e1319] text-slate-400 hover:bg-white/[0.06]'
                       }`}
                     >
                       {idx + 1}
@@ -490,7 +490,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
               </div>
 
               {/* Legend */}
-              <div className="grid grid-cols-2 gap-1 text-[10px] text-slate-400 pt-2 border-t border-slate-800">
+              <div className="grid grid-cols-2 gap-1 text-xs text-slate-400 pt-2 border-t border-white/[0.07]">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded bg-emerald-600" />
                   <span>Answered</span>
@@ -500,7 +500,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   <span>Flagged</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded bg-slate-950 border border-slate-700" />
+                  <span className="h-2 w-2 rounded bg-[#0e1319] border border-white/[0.1]" />
                   <span>Unanswered</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -514,31 +514,31 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
           {/* Submission Confirmation Modal */}
           {showSubmitModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
-              <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl">
+              <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#151b22] p-6 space-y-4">
                 <h3 className="text-base font-bold text-slate-100">Submit Your CBT Examination?</h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   You have answered{' '}
-                  <span className="text-emerald-400 font-bold">{Object.keys(answers).length}</span> of{' '}
+                  <span className="text-emerald-300/90 font-bold">{Object.keys(answers).length}</span> of{' '}
                   <span className="font-bold">{questions.length}</span> questions.
                   {questions.length - Object.keys(answers).length > 0 && (
-                    <span className="block text-amber-400 font-semibold mt-1">
+                    <span className="block text-amber-300/90 font-semibold mt-1">
                       ⚠️ You still have {questions.length - Object.keys(answers).length} unanswered questions.
                     </span>
                   )}
                 </p>
 
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                <div className="flex justify-end gap-2 pt-3 border-t border-white/[0.07]">
                   <button
                     type="button"
                     onClick={() => setShowSubmitModal(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-slate-100"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] text-slate-300 hover:text-slate-100"
                   >
                     Return to Test
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSubmitExam(false)}
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2]"
                   >
                     Confirm Submission
                   </button>
@@ -553,13 +553,13 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
       {examPhase === 'results' && examResult && (
         <div className="space-y-6">
           {/* Top Score Banner */}
-          <div className="p-6 md:p-8 rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 space-y-4 shadow-2xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-4 rounded-3xl border border-white/[0.07] bg-white/[0.025] p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                <span className="text-xs font-medium uppercase tracking-[0.12em] text-[#b6d1c2]">
                   Examination Result
                 </span>
-                <h2 className="text-2xl md:text-3xl font-black text-slate-100 mt-1">
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100 sm:text-3xl">
                   CBT Performance Report
                 </h2>
                 <p className="text-xs text-slate-400">
@@ -569,9 +569,9 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
               </div>
 
               {/* Total Score Meter */}
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-center shrink-0">
+              <div className="p-4 rounded-2xl bg-[#0e1319] border border-white/[0.07] text-center shrink-0">
                 <span className="text-xs font-bold text-slate-400 block">Total UTME Score</span>
-                <span className="text-3xl font-black text-emerald-400">
+                <span className="text-3xl font-semibold text-emerald-300/90">
                   {examResult.totalScore}{' '}
                   <span className="text-sm font-medium text-slate-500">/ {examResult.maxScore}</span>
                 </span>
@@ -580,17 +580,17 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
 
             {/* Quick Metrics (Correct, Incorrect, Unanswered) */}
             <div className="grid grid-cols-3 gap-3 pt-2">
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-                <span className="block text-xl font-black text-emerald-400">{examResult.totalCorrect}</span>
-                <span className="text-[10px] text-slate-400">Correct Answers</span>
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-[#a7c4b4]/25 text-center">
+                <span className="block text-xl font-semibold text-emerald-300/90">{examResult.totalCorrect}</span>
+                <span className="text-xs text-slate-400">Correct Answers</span>
               </div>
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center">
-                <span className="block text-xl font-black text-rose-400">{examResult.totalIncorrect}</span>
-                <span className="text-[10px] text-slate-400">Incorrect Answers</span>
+                <span className="block text-xl font-semibold text-rose-300/90">{examResult.totalIncorrect}</span>
+                <span className="text-xs text-slate-400">Incorrect Answers</span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-800 text-center">
-                <span className="block text-xl font-black text-slate-300">{examResult.totalUnanswered}</span>
-                <span className="text-[10px] text-slate-400">Unanswered</span>
+              <div className="p-3 rounded-xl bg-white/[0.06] text-center">
+                <span className="block text-xl font-semibold text-slate-300">{examResult.totalUnanswered}</span>
+                <span className="text-xs text-slate-400">Unanswered</span>
               </div>
             </div>
           </div>
@@ -600,14 +600,14 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             {Object.entries(examResult.subjectBreakdown).map(([sId, sb]) => {
               const subj = SUBJECT_MAP[sId]
               return (
-                <div key={sId} className="p-4 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-1">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${subj?.badge}`}>
+                <div key={sId} className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded ${subj?.badge}`}>
                     {subj?.short || sId}
                   </span>
-                  <div className="text-xl font-black text-slate-100 pt-1">
+                  <div className="text-xl font-semibold text-slate-100 pt-1">
                     {sb.score} <span className="text-xs font-normal text-slate-500">/ 100</span>
                   </div>
-                  <span className="text-[10px] text-slate-400 block">
+                  <span className="text-xs text-slate-400 block">
                     {sb.correct} of {sb.total} correct
                   </span>
                 </div>
@@ -616,7 +616,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
           </div>
 
           {/* Question by Question Review */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h3 className="text-sm font-bold text-slate-100">Detailed Question Solutions & Answers</h3>
               <div className="flex gap-2">
@@ -624,7 +624,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                   type="button"
                   onClick={() => setReviewTab('all')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                    reviewTab === 'all' ? 'bg-slate-800 text-slate-100' : 'text-slate-400'
+                    reviewTab === 'all' ? 'bg-white/[0.06] text-slate-100' : 'text-slate-400'
                   }`}
                 >
                   All Questions ({questions.length})
@@ -658,12 +658,12 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
                       key={q.id}
                       className={`p-4 rounded-xl border space-y-2.5 ${
                         isCorrect
-                          ? 'border-emerald-500/30 bg-emerald-500/5'
+                          ? 'border-[#a7c4b4]/25 bg-emerald-500/5'
                           : 'border-rose-500/30 bg-rose-500/5'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-slate-300">Question #{idx + 1}</span>
+                        <span className="text-xs font-semibold text-slate-300">Question #{idx + 1}</span>
                         <span
                           className={`text-xs font-bold px-2 py-0.5 rounded ${
                             isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
@@ -675,8 +675,8 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
 
                       <p className="text-xs font-bold text-slate-200">{q.question}</p>
 
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
-                        <p className="font-bold text-emerald-400">
+                      <div className="p-3 rounded-xl bg-[#0e1319] border border-white/[0.07] text-xs space-y-1">
+                        <p className="font-bold text-emerald-300/90">
                           Correct Option: {q.correctOption}
                         </p>
                         <p className="text-slate-300 leading-relaxed">{q.explanation}</p>
@@ -692,7 +692,7 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
             <button
               type="button"
               onClick={() => setExamPhase('setup')}
-              className="px-6 py-3 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 transition"
+              className="px-6 py-3 rounded-xl text-xs font-bold bg-white/[0.06] text-slate-200 hover:bg-white/[0.1] transition"
             >
               Take Another Practice Simulation
             </button>

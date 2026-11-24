@@ -173,50 +173,53 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
     }
   }
 
+  const statusLabel =
+    topicStatus === 'learnt'
+      ? 'Learnt'
+      : topicStatus === 'needs_work'
+      ? 'Needs work'
+      : topicStatus === 'yet_to_learn'
+      ? 'Yet to learn'
+      : 'Untriaged'
+
+  const statusTone =
+    topicStatus === 'learnt'
+      ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+      : topicStatus === 'needs_work'
+      ? 'border-amber-400/25 bg-amber-400/10 text-amber-200'
+      : topicStatus === 'yet_to_learn'
+      ? 'border-rose-400/25 bg-rose-400/10 text-rose-200'
+      : 'border-white/10 bg-white/[0.04] text-slate-400'
+
   return (
-    <div className="space-y-6 pb-16 animate-pop">
+    <div className="screen">
       {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="screen-header">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold mb-1.5">
-            <IconGraduationCap className="w-3.5 h-3.5" />
+          <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
+            <IconGraduationCap className="h-3.5 w-3.5" />
             AI Topic Learning Centre
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-100 tracking-tight">
-            Syllabus Lessons & Worked Examples
+          <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
+            Syllabus lessons & worked examples
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Step-by-step conceptual explanations, formulas, common pitfalls, and verified resources.
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">
+            Clear explanations, key formulas, common pitfalls, and verified resources — one topic at
+            a time.
           </p>
         </div>
 
         {/* Current status pill */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400">Current Status:</span>
-          <span
-            className={`text-xs font-bold px-2.5 py-1 rounded-xl border ${
-              topicStatus === 'learnt'
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : topicStatus === 'needs_work'
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                : topicStatus === 'yet_to_learn'
-                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                : 'bg-slate-800 text-slate-400 border-slate-700'
-            }`}
-          >
-            {topicStatus === 'learnt'
-              ? 'Learnt'
-              : topicStatus === 'needs_work'
-              ? 'Needs Work'
-              : topicStatus === 'yet_to_learn'
-              ? 'Yet to Learn'
-              : 'Untriaged'}
+        <div className="flex items-center gap-2 self-start">
+          <span className="text-xs text-slate-500">Status</span>
+          <span className={`rounded-xl border px-2.5 py-1 text-xs font-medium ${statusTone}`}>
+            {statusLabel}
           </span>
         </div>
       </div>
 
       {/* Subject Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1 border-b border-slate-800">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-white/[0.06] bg-white/[0.025] p-1.5">
         {activeSubjects.map((s) => {
           const isActive = s.id === effectiveSubject?.id
           return (
@@ -231,10 +234,10 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   setQuizAnswers({})
                 }
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
                 isActive
-                  ? 'bg-slate-800 text-slate-100 border border-slate-700'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white/[0.09] font-semibold text-slate-100'
+                  : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
               }`}
             >
               <span className={`h-2 w-2 rounded-full ${s.dot}`} />
@@ -245,77 +248,85 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
       </div>
 
       {/* Main Layout: Topic Sidebar + Lesson Main Content */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         {/* Left Topic Selector List */}
-        <div className="lg:col-span-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-3 max-h-[70vh] overflow-y-auto space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-2 py-1 block">
-            {effectiveSubject?.name} Topics
-          </span>
-          {effectiveSubjectTopics.map((t) => {
-            const isSelected = t.id === topic.id
-            const st = states[t.id]?.status || 'untriaged'
+        <aside className="h-fit max-h-[60vh] overflow-y-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-2.5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)]">
+          <div className="flex items-center justify-between px-2 py-1.5">
+            <span className="section-label">
+              {effectiveSubject?.name} Topics
+            </span>
+            <span className="text-xs text-slate-500">{effectiveSubjectTopics.length}</span>
+          </div>
 
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTopicId(t.id)
-                  setQuizAnswers({})
-                }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs transition flex items-center justify-between ${
-                  isSelected
-                    ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                }`}
-              >
-                <div className="truncate mr-2">
-                  <span className="font-mono text-[10px] text-slate-500 mr-1.5">{t.id}</span>
-                  <span>{t.title}</span>
-                </div>
-                <span
-                  className={`h-2 w-2 rounded-full shrink-0 ${
-                    st === 'learnt'
-                      ? 'bg-emerald-400'
-                      : st === 'needs_work'
-                      ? 'bg-amber-400'
-                      : st === 'yet_to_learn'
-                      ? 'bg-rose-400'
-                      : 'bg-slate-700'
+          <div className="space-y-0.5">
+            {effectiveSubjectTopics.map((t) => {
+              const isSelected = t.id === topic.id
+              const st = states[t.id]?.status || 'untriaged'
+
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTopicId(t.id)
+                    setQuizAnswers({})
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] leading-snug transition-colors ${
+                    isSelected
+                      ? 'bg-white/[0.07] font-medium text-slate-100 ring-1 ring-inset ring-white/[0.08]'
+                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
                   }`}
-                />
-              </button>
-            )
-          })}
-        </div>
+                >
+                  <span className="mr-1 min-w-0 truncate">
+                    <span className="mr-1.5 font-mono text-xs text-slate-500">{t.id}</span>
+                    {t.title}
+                  </span>
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      st === 'learnt'
+                        ? 'bg-emerald-400/80'
+                        : st === 'needs_work'
+                        ? 'bg-amber-400/80'
+                        : st === 'yet_to_learn'
+                        ? 'bg-rose-400/80'
+                        : 'bg-slate-600'
+                    }`}
+                  />
+                </button>
+              )
+            })}
+          </div>
+        </aside>
 
         {/* Right Lesson Body */}
-        <div className="lg:col-span-3 space-y-6">
+        <div className="min-w-0 space-y-5 sm:space-y-6">
           {/* Lesson Hero Banner */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <span className={`text-xs font-bold px-2 py-0.5 rounded ${effectiveSubject?.badge}`}>
+          <section className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${effectiveSubject?.badge}`}>
                 {effectiveSubject?.name}
               </span>
-              <span className="text-xs font-mono font-bold text-slate-500">{topic.id}</span>
+              <span className="text-xs font-mono font-bold tracking-wide text-slate-500">{topic.id}</span>
             </div>
 
-            <h2 className="text-xl font-extrabold text-slate-100">{lesson.title}</h2>
-            
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <h2 className="mt-3 text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
+              {lesson.title}
+            </h2>
+
+            <p className="mt-3 rounded-xl border border-white/[0.06] bg-[#0e1319]/70 p-4 text-sm leading-relaxed text-slate-300 sm:p-5">
               {lesson.introduction}
             </p>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2 text-[10px]">
+            <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span
-                  className={`font-bold px-2 py-0.5 rounded ${
+                  className={`rounded-md px-2 py-0.5 font-medium ${
                     isUsingAiLesson
-                      ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]'
+                      : 'bg-white/[0.05] text-slate-400'
                   }`}
                 >
-                  {isUsingAiLesson ? 'AI-generated lesson' : 'Curated lesson'}
+                  {isUsingAiLesson ? 'AI-assisted lesson' : 'Curated lesson'}
                 </span>
                 {isUsingAiLesson && aiLesson?.source ? (
                   <span className="text-slate-500">{aiLesson.source}</span>
@@ -328,22 +339,22 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     type="button"
                     onClick={runAiLesson}
                     disabled={aiLessonBusy}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-60 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#a7c4b4] px-3 py-2 text-xs font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2] disabled:opacity-55"
                   >
-                    <IconBrain className="w-3.5 h-3.5" />
+                    <IconBrain className="h-3.5 w-3.5" />
                     {aiLessonBusy
                       ? 'Writing lesson…'
                       : isUsingAiLesson
-                      ? 'Regenerate AI lesson'
+                      ? 'Regenerate lesson'
                       : 'Generate AI lesson'}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={onOpenAccount}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#a7c4b4] px-3 py-2 text-xs font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2]"
                   >
-                    <IconBrain className="w-3.5 h-3.5" />
+                    <IconBrain className="h-3.5 w-3.5" />
                     Sign in for AI lesson
                   </button>
                 )}
@@ -351,7 +362,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   <button
                     type="button"
                     onClick={() => setAiLesson(null)}
-                    className="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-slate-700 text-slate-300 hover:bg-slate-800 transition"
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06]"
                   >
                     Use curated
                   </button>
@@ -360,120 +371,118 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
             </div>
 
             {aiLessonBusy && (
-              <p className="text-[11px] text-slate-400 flex items-center gap-2">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-700 border-t-indigo-400" />
-                Building a syllabus-aligned lesson with worked examples. This takes 15–40 seconds.
+              <p className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
+                Building a syllabus-aligned lesson. This usually takes 15–40 seconds.
               </p>
             )}
 
             {aiLessonError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              <div className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
                 {aiLessonError}
               </div>
             )}
-          </div>
+          </section>
 
           {/* Key Definitions Cards */}
           {lesson.keyDefinitions && lesson.keyDefinitions.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Core Definitions & Principles
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <section className="space-y-3">
+              <h3 className="section-label">Core definitions & principles</h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {lesson.keyDefinitions.map((def, i) => (
-                  <div key={i} className="p-4 rounded-xl border border-slate-800 bg-slate-950 space-y-1">
-                    <h4 className="text-xs font-bold text-emerald-400">{def.term}</h4>
-                    <p className="text-xs text-slate-300 leading-relaxed">{def.definition}</p>
+                  <div
+                    key={i}
+                    className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"
+                  >
+                    <h4 className="text-sm font-semibold text-[#b6d1c2]">{def.term}</h4>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{def.definition}</p>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
           {/* Formulas / Rules Card */}
           {lesson.formulasOrRules && lesson.formulasOrRules.length > 0 && (
-            <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                Key Formulas & Working Rules
-              </h3>
+            <section className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+              <h3 className="section-label">Key formulas & working rules</h3>
               <div className="space-y-2">
                 {lesson.formulasOrRules.map((rule, i) => (
                   <div
                     key={i}
-                    className="p-3 rounded-xl bg-slate-950 border border-indigo-500/20 text-xs font-mono text-indigo-200"
+                    className="rounded-xl border border-white/[0.06] bg-[#0e1319]/70 p-3.5 font-mono text-xs leading-relaxed text-slate-200 sm:text-sm"
                   >
                     {rule}
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
           {/* Step-by-Step Worked Examples */}
           {lesson.workedExamples && lesson.workedExamples.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Step-by-Step Worked UTME Examples
-              </h3>
+            <section className="space-y-3">
+              <h3 className="section-label">Worked UTME examples</h3>
               {lesson.workedExamples.map((ex, i) => (
-                <div key={i} className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
-                  <div className="flex items-start gap-2">
-                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
+                <div
+                  key={i}
+                  className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="shrink-0 rounded-md bg-white/[0.06] px-2 py-0.5 text-xs font-semibold text-slate-300">
                       Example {i + 1}
                     </span>
-                    <p className="text-xs sm:text-sm font-bold text-slate-200">{ex.question}</p>
+                    <p className="text-sm font-medium leading-relaxed text-slate-200">{ex.question}</p>
                   </div>
 
                   {ex.options && ex.options.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-400 pl-2">
+                    <div className="grid grid-cols-1 gap-1.5 pl-0.5 text-sm text-slate-400 sm:grid-cols-2">
                       {ex.options.map((opt, oIdx) => (
                         <span key={oIdx}>{opt}</span>
                       ))}
                     </div>
                   )}
 
-                  <div className="mt-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                      <IconCheckCircle className="w-4 h-4" />
-                      <span>Correct Answer: Option {ex.correctAnswer}</span>
+                  <div className="space-y-2 rounded-xl border border-white/[0.06] bg-[#0e1319]/70 p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300/90">
+                      <IconCheckCircle className="h-4 w-4" />
+                      <span>Answer: option {ex.correctAnswer}</span>
                     </div>
-                    <pre className="text-xs text-slate-300 whitespace-pre-wrap font-sans leading-relaxed">
+                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-300">
                       {ex.stepByStepSolution}
                     </pre>
                   </div>
                 </div>
               ))}
-            </div>
+            </section>
           )}
 
           {/* Common Exam Pitfalls */}
           {lesson.commonMistakes && lesson.commonMistakes.length > 0 && (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-3">
-              <div className="flex items-center gap-2 text-amber-400">
-                <IconAlertTriangle className="w-4 h-4" />
-                <h3 className="text-xs font-bold uppercase tracking-wider">
-                  Common UTME Examination Pitfalls & Traps
+            <section className="space-y-3 rounded-2xl border border-amber-300/15 bg-amber-300/[0.04] p-5">
+              <div className="flex items-center gap-2 text-amber-200/90">
+                <IconAlertTriangle className="h-4 w-4" />
+                <h3 className="text-xs font-semibold uppercase tracking-[0.12em]">
+                  Common pitfalls & traps
                 </h3>
               </div>
-              <ul className="space-y-2 text-xs text-slate-300">
+              <ul className="space-y-2 text-sm text-slate-300">
                 {lesson.commonMistakes.map((mistake, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="text-amber-400 font-bold">⚠️</span>
-                    <span>{mistake}</span>
+                  <li key={i} className="flex items-start gap-2.5">
+                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-amber-300/70" />
+                    <span className="leading-relaxed">{mistake}</span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
 
           {/* Interactive Knowledge Check */}
           {lesson.knowledgeCheck && lesson.knowledgeCheck.length > 0 && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Quick Knowledge Check
-                </h3>
-                <span className="text-[11px] text-slate-500">Test understanding right now</span>
+            <section className="space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-100">Quick knowledge check</h3>
+                <span className="text-xs text-slate-500">Test your understanding</span>
               </div>
 
               {lesson.knowledgeCheck.map((quiz, qIdx) => {
@@ -481,9 +490,9 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                 const answered = Boolean(answer)
                 return (
                   <div key={qIdx} className="space-y-3">
-                    <p className="text-xs sm:text-sm font-bold text-slate-200">{quiz.question}</p>
+                    <p className="text-sm font-medium leading-relaxed text-slate-200">{quiz.question}</p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {(quiz.options || []).map((opt, oIdx) => {
                         const letter = opt.charAt(0)
                         const isSelected = answer === letter
@@ -497,19 +506,19 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                             onClick={() =>
                               setQuizAnswers((previous) => ({ ...previous, [qIdx]: letter }))
                             }
-                            className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${
+                            className={`flex items-center justify-between gap-2 rounded-xl border p-3.5 text-left text-sm transition ${
                               answered
                                 ? isCorrect
-                                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-bold'
+                                  ? 'border-emerald-400/35 bg-emerald-400/10 font-medium text-emerald-200'
                                   : isSelected
-                                  ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 font-bold'
-                                  : 'bg-slate-950 border-slate-800 text-slate-500'
-                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                                  ? 'border-rose-400/35 bg-rose-400/10 font-medium text-rose-200'
+                                  : 'border-white/[0.05] bg-white/[0.02] text-slate-500'
+                                : 'border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.05]'
                             }`}
                           >
                             <span>{opt}</span>
                             {answered && isCorrect && (
-                              <IconCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <IconCheck className="h-4 w-4 shrink-0 text-emerald-300" />
                             )}
                           </button>
                         )
@@ -517,37 +526,34 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     </div>
 
                     {answered && (
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
+                      <div className="space-y-1 rounded-xl border border-white/[0.07] bg-[#0e1319]/70 p-3.5 text-sm">
                         <p
-                          className={`font-bold ${
-                            answer === quiz.correct ? 'text-emerald-400' : 'text-rose-400'
+                          className={`font-semibold ${
+                            answer === quiz.correct ? 'text-emerald-300' : 'text-rose-300'
                           }`}
                         >
-                          {answer === quiz.correct ? '🎉 Correct!' : '❌ Incorrect'}
+                          {answer === quiz.correct ? 'Correct' : 'Incorrect'}
                         </p>
-                        <p className="text-slate-400">{quiz.explanation}</p>
+                        <p className="leading-relaxed text-slate-400">{quiz.explanation}</p>
                       </div>
                     )}
                   </div>
                 )
               })}
-            </div>
+            </section>
           )}
 
-          {/* Quick Cram — Rhymes & Mnemonics, serious JAMB memory hooks */}
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <div className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 shrink-0">
-                  <IconBookOpen className="w-4 h-4" />
+          {/* Quick Cram — Rhymes & Mnemonics */}
+          <section className="space-y-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-2.5">
+                <div className="shrink-0 rounded-lg border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 p-1.5 text-[#b6d1c2]">
+                  <IconBookOpen className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-rose-300">
-                    Quick Cram — Rhymes & Mnemonics
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Rhythmic, repeatable cram hooks for real JAMB questions — one line per key
-                    point. Say them aloud while reviewing.
+                  <h3 className="text-sm font-semibold text-slate-100">Cram rhymes & mnemonics</h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                    Short, repeatable memory hooks — say them aloud while you review.
                   </p>
                 </div>
               </div>
@@ -557,66 +563,63 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   type="button"
                   onClick={runAiRhymes}
                   disabled={aiRhymesBusy}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500 text-white hover:bg-rose-400 disabled:opacity-60 transition shrink-0"
+                  className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.07] disabled:opacity-55"
                 >
-                  {aiRhymesBusy ? 'Writing rhymes…' : 'Generate cram rhymes'}
+                  {aiRhymesBusy ? 'Writing rhymes…' : 'Generate rhymes'}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={onOpenAccount}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500 text-white hover:bg-rose-400 transition shrink-0"
+                  className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.07]"
                 >
-                  Sign in for cram rhymes
+                  Sign in for rhymes
                 </button>
               )}
             </div>
 
             {aiRhymesBusy && (
-              <p className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-700 border-t-rose-400" />
-                The cram teacher is writing memory lines. This usually takes 10–30 seconds.
+              <p className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
+                Writing memory lines. This usually takes 10–30 seconds.
               </p>
             )}
 
             {aiRhymesError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
                 {aiRhymesError}
               </div>
             )}
 
             {hasRhymes && !aiRhymesBusy && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {(lesson.rhymes || []).map((rhyme, index) => {
                   const expanded = Boolean(cramExpanded[index])
                   const lines = Array.isArray(rhyme.lines) ? rhyme.lines : []
                   return (
                     <div
                       key={rhyme.title || index}
-                      className="rounded-xl border border-rose-500/25 bg-rose-500/5"
+                      className="rounded-xl border border-white/[0.07] bg-white/[0.02]"
                     >
                       <button
                         type="button"
                         onClick={() =>
                           setCramExpanded((previous) => ({ ...previous, [index]: !previous[index] }))
                         }
-                        className="w-full flex items-center justify-between gap-2 p-4 text-left"
+                        className="flex w-full items-center justify-between gap-2 p-4 text-left"
                       >
-                        <span className="text-xs font-bold text-rose-200">
-                          🎤 {rhyme.title || `Cram hook ${index + 1}`}
+                        <span className="text-sm font-medium text-slate-200">
+                          {rhyme.title || `Memory hook ${index + 1}`}
                         </span>
-                        <span className="text-[11px] font-bold text-rose-300 shrink-0">
+                        <span className="shrink-0 text-sm text-slate-500">
                           {expanded ? '−' : '+'}
                         </span>
                       </button>
 
                       {expanded && lines.length > 0 && (
-                        <ol className="p-4 pt-0 space-y-2">
+                        <ol className="list-decimal space-y-2 p-4 pt-0 pl-8 text-sm text-slate-300">
                           {lines.map((line, lineIndex) => (
-                            <li
-                              key={lineIndex}
-                              className="text-xs text-slate-200 leading-relaxed marker:text-rose-400"
-                            >
+                            <li key={lineIndex} className="leading-relaxed marker:text-slate-500">
                               {line}
                             </li>
                           ))}
@@ -626,28 +629,26 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   )
                 })}
 
-                <p className="text-[10px] text-rose-300/70 flex items-start gap-1.5">
-                  <IconAlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
-                  Verbalised memory hooks for JAMB-style cram — say them out loud, test yourself
-                  against the syllabus. These are practice tools, not real past questions.
+                <p className="flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
+                  <IconAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  These are practice aids, not real past questions. Verify against your syllabus and
+                  textbook.
                 </p>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* AI practice drill — authenticated generation with moderation */}
-          <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <div className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-300 shrink-0">
-                  <IconBrain className="w-4 h-4" />
+          {/* AI practice drill */}
+          <section className="space-y-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-2.5">
+                <div className="shrink-0 rounded-lg border border-white/10 bg-white/[0.05] p-1.5 text-slate-300">
+                  <IconBrain className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                    AI Practice Drill · Hard JAMB Band
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Fresh multi-step items written and independently moderated by the AI.
+                  <h3 className="text-sm font-semibold text-slate-100">AI practice drill</h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                    Fresh hard-band questions, written and moderated by the AI.
                   </p>
                 </div>
               </div>
@@ -657,41 +658,41 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   type="button"
                   onClick={runAiQuestions}
                   disabled={aiQuestionsBusy}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-60 transition shrink-0"
+                  className="shrink-0 rounded-xl bg-[#a7c4b4] px-3 py-2 text-xs font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2] disabled:opacity-55"
                 >
                   {aiQuestionsBusy
                     ? 'Writing & moderating…'
                     : aiQuestions
-                    ? 'New AI drill'
-                    : 'Generate 6 hard questions'}
+                    ? 'New drill'
+                    : 'Generate 6 questions'}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={onOpenAccount}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500 text-white hover:bg-indigo-400 transition shrink-0"
+                  className="shrink-0 rounded-xl bg-[#a7c4b4] px-3 py-2 text-xs font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2]"
                 >
-                  Sign in for AI practice
+                  Sign in to practise
                 </button>
               )}
             </div>
 
             {aiQuestionsBusy && (
-              <p className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-700 border-t-indigo-400" />
-                The setter writes each item, then a moderator re-solves it. Wrong keys are discarded.
+              <p className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
+                Writing each item, then re-solving it to check the answer key.
               </p>
             )}
 
             {aiQuestionsError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+              <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
                 {aiQuestionsError}
               </div>
             )}
 
             {aiQuestions && !aiQuestionsBusy && (
               <div className="space-y-4">
-                <p className="text-[10px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Requested {aiQuestions.requested ?? 6} · accepted{' '}
                   {aiQuestions.questions?.length || 0} · rejected by moderation{' '}
                   {aiQuestions.rejected || 0}
@@ -709,18 +710,18 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   return (
                     <div
                       key={question.id || index}
-                      className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-3"
+                      className="space-y-3 rounded-xl border border-white/[0.07] bg-[#0e1319]/70 p-4"
                     >
                       <div className="flex items-start gap-2">
-                        <span className="text-[10px] font-black text-indigo-300 mt-0.5">
+                        <span className="mt-0.5 text-xs font-semibold text-slate-500">
                           Q{index + 1}
                         </span>
-                        <p className="text-xs sm:text-sm font-semibold text-slate-200">
+                        <p className="text-sm font-medium leading-relaxed text-slate-200">
                           {question.question}
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {options.map(([letter, text]) => {
                           const isSelected = selected === letter
                           const isCorrect = question.correctOption === letter
@@ -736,15 +737,15 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                                   [index]: letter,
                                 }))
                               }
-                              className={`p-2.5 rounded-lg border text-left text-[11px] transition ${
+                              className={`rounded-lg border p-2.5 text-left text-sm transition ${
                                 revealed && isCorrect
-                                  ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200 font-bold'
+                                  ? 'border-emerald-400/35 bg-emerald-400/10 font-medium text-emerald-200'
                                   : revealed && isSelected
-                                  ? 'border-rose-500/60 bg-rose-500/15 text-rose-200'
-                                  : 'border-slate-800 text-slate-300 hover:border-slate-600'
+                                  ? 'border-rose-400/35 bg-rose-400/10 text-rose-200'
+                                  : 'border-white/[0.08] text-slate-300 hover:border-white/20'
                               }`}
                             >
-                              <span className="font-bold mr-1.5">{letter}.</span>
+                              <span className="mr-1.5 font-semibold text-slate-400">{letter}.</span>
                               {text}
                             </button>
                           )
@@ -752,19 +753,19 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                       </div>
 
                       {selected && (
-                        <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                        <div className="space-y-1 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
                           <p
-                            className={`text-[11px] font-bold ${
+                            className={`text-xs font-semibold ${
                               selected === question.correctOption
-                                ? 'text-emerald-400'
-                                : 'text-rose-400'
+                                ? 'text-emerald-300'
+                                : 'text-rose-300'
                             }`}
                           >
                             {selected === question.correctOption
                               ? 'Correct'
                               : `Incorrect — answer is ${question.correctOption}`}
                           </p>
-                          <p className="text-[11px] text-slate-400 leading-relaxed">
+                          <p className="text-sm leading-relaxed text-slate-400">
                             {question.explanation}
                           </p>
                         </div>
@@ -775,7 +776,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
 
                 {Object.keys(aiAnswers).length === (aiQuestions.questions || []).length &&
                   aiQuestions.questions?.length > 0 && (
-                    <p className="text-xs font-bold text-slate-200">
+                    <p className="text-sm font-medium text-slate-200">
                       Drill score:{' '}
                       {aiQuestions.questions.filter(
                         (question, index) => aiAnswers[index] === question.correctOption,
@@ -784,21 +785,19 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     </p>
                   )}
 
-                <p className="text-[10px] text-slate-500 flex items-start gap-1.5">
-                  <IconAlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-400" />
-                  AI items are saved as unverified for moderation and are not used in official
-                  CBT mocks. Check the explanation against your textbook.
+                <p className="flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
+                  <IconAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  AI items are saved as unverified and are not used in official CBT mocks. Check the
+                  explanation against your textbook.
                 </p>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Verified Learning Resources */}
           {lesson.resources && lesson.resources.length > 0 && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Verified External Learning Resources
-              </h3>
+            <section className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+              <h3 className="section-label">Verified learning resources</h3>
               <div className="space-y-2">
                 {lesson.resources.map((res, rIdx) => (
                   <a
@@ -806,51 +805,53 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                     href={res.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="p-3 rounded-xl border border-slate-800 bg-slate-950 flex items-center justify-between hover:border-emerald-500/40 hover:bg-slate-900 transition group"
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 transition hover:border-white/20 hover:bg-white/[0.04]"
                   >
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-200 group-hover:text-emerald-400 transition">
+                    <div className="min-w-0">
+                      <h4 className="truncate text-sm font-medium text-slate-200 transition group-hover:text-[#cfe3d8]">
                         {res.title}
                       </h4>
-                      <span className="text-[10px] text-slate-500">{res.source} · Verified URL</span>
+                      <span className="text-xs text-slate-500">{res.source} · Verified URL</span>
                     </div>
-                    <span className="text-xs text-slate-500 group-hover:text-emerald-400 font-bold">
+                    <span className="shrink-0 text-xs font-medium text-slate-500 transition group-hover:text-slate-300">
                       Open ↗
                     </span>
                   </a>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
           {/* Bottom Action: Update Mastery Status */}
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <section className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:flex-row sm:items-center sm:p-5">
             <div>
-              <span className="text-xs font-bold text-slate-200 block">
+              <span className="block text-sm font-medium text-slate-200">
                 Finished studying this lesson?
               </span>
-              <span className="text-[11px] text-slate-400">
-                Update your status to reflect your understanding in your study plan.
+              <span className="text-sm text-slate-500">
+                Update your status so it feeds into your study plan.
               </span>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setStatus(topic.id, 'learnt')}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#a7c4b4] px-4 py-2.5 text-sm font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2]"
               >
-                Mark as Learnt ✓
+                <IconCheck className="h-4 w-4" />
+                Mark as learnt
               </button>
               <button
                 type="button"
                 onClick={() => setStatus(topic.id, 'needs_work')}
-                className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3.5 py-2.5 text-sm font-medium text-amber-200 transition hover:bg-amber-400/15"
               >
-                Need More Practice
+                <IconTarget className="h-4 w-4" />
+                Need more practice
               </button>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

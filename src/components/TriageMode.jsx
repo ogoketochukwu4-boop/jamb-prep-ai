@@ -75,11 +75,11 @@ export default function TriageMode({ open, onClose, subjectId, states, setStatus
       <div className="px-4">
         <div className="h-1 w-full overflow-hidden rounded-full bg-white/8">
           <div
-            className="h-full rounded-full bg-indigo-400 transition-all"
+            className="h-full rounded-full bg-[#a7c4b4]/80 transition-all"
             style={{ width: `${((index + 1) / pool.length) * 100}%` }}
           />
         </div>
-        <div className="mt-2 flex justify-between text-[11px] tabular-nums text-slate-500">
+        <div className="mt-2 flex justify-between text-xs tabular-nums text-slate-500">
           <span>
             {index + 1} / {pool.length}
           </span>
@@ -90,7 +90,7 @@ export default function TriageMode({ open, onClose, subjectId, states, setStatus
       <div className="flex flex-1 items-center justify-center px-5">
         {topic ? (
           <div className="w-full max-w-lg text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               {section?.name}
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-1 text-xs font-bold text-slate-400">
@@ -100,7 +100,7 @@ export default function TriageMode({ open, onClose, subjectId, states, setStatus
               {topic.title}
             </h1>
             {topic.scope && <p className="mt-2 text-sm text-slate-500">{topic.scope}</p>}
-            <p className="mt-4 text-[11px] text-slate-600">
+            <p className="mt-4 text-xs text-slate-600">
               Currently: <span className="font-semibold text-slate-400">{status}</span>
             </p>
           </div>
@@ -116,21 +116,21 @@ export default function TriageMode({ open, onClose, subjectId, states, setStatus
             className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 py-4 text-sm font-semibold text-emerald-300 active:scale-[0.98]"
           >
             ✓ Done
-            <span className="mt-0.5 block text-[10px] font-normal text-emerald-400/60">key D</span>
+            <span className="mt-0.5 block text-xs font-normal text-emerald-300/90/60">key D</span>
           </button>
           <button
             onClick={() => mark('shaky')}
             className="rounded-xl border border-amber-400/20 bg-amber-500/10 py-4 text-sm font-semibold text-amber-300 active:scale-[0.98]"
           >
             ~ Shaky
-            <span className="mt-0.5 block text-[10px] font-normal text-amber-400/60">key S</span>
+            <span className="mt-0.5 block text-xs font-normal text-amber-300/90/60">key S</span>
           </button>
           <button
             onClick={() => mark('ignorant')}
             className="rounded-xl border border-rose-400/20 bg-rose-500/10 py-4 text-sm font-semibold text-rose-300 active:scale-[0.98]"
           >
             ✗ Ignorant
-            <span className="mt-0.5 block text-[10px] font-normal text-rose-400/60">key I</span>
+            <span className="mt-0.5 block text-xs font-normal text-rose-300/90/60">key I</span>
           </button>
         </div>
         <div className="mx-auto mt-2 grid max-w-lg grid-cols-2 gap-2">
