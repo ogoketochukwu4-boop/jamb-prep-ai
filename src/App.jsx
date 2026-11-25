@@ -94,7 +94,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col font-sans text-slate-100">
+    <div className="flex min-h-dvh flex-col text-slate-100">
       <Header
         settings={settings}
         activeSubjects={activeSubjects}

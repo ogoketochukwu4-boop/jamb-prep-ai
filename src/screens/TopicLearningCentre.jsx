@@ -510,7 +510,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onO
                       <IconCheckCircle className="h-4 w-4" />
                       <span>Answer: option {ex.correctAnswer}</span>
                     </div>
-                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-300">
+                    <pre className="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
                       {ex.stepByStepSolution}
                     </pre>
                   </div>
