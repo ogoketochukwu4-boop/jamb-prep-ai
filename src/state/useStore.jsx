@@ -17,6 +17,8 @@ import {
   saveStudySession,
   loadMockResults,
   saveMockResult,
+  loadAttempts,
+  saveAttempt,
   resetEverything,
   applySnapshot,
 } from '../lib/storage.js'
@@ -36,8 +38,32 @@ import {
 } from '../lib/cloud.js'
 import { FULL_TOPICS, GET_SUBJECT_TOPICS } from '../data/fullSyllabus.js'
 import { ALL_JAMB_SUBJECTS, SUBJECT_MAP } from '../data/jambCatalogue.js'
+import { normalizeTopicState, emptyTopicState, TOPIC_STATE } from '../lib/progress.js'
+import { nextReviewAt, revisionIntervals } from '../lib/revision.js'
 
 const StoreContext = createContext(null)
+
+function makeAttemptId() {
+  return `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function selfStatusFor(status) {
+  switch (status) {
+    case 'learnt':
+    case 'learning':
+    case 'mastered':
+      return 'learnt'
+    case 'needs_work':
+    case 'needs_review':
+      return 'needs_work'
+    case 'yet_to_learn':
+    case 'not_started':
+    case 'untriaged':
+      return 'untriaged'
+    default:
+      return 'untriaged'
+  }
+}
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false)
@@ -45,6 +71,7 @@ export function StoreProvider({ children }) {
   const [states, setStates] = useState({})
   const [sessions, setSessions] = useState([])
   const [mocks, setMocks] = useState([])
+  const [attempts, setAttempts] = useState([])
   const [currentView, setCurrentView] = useState('dashboard')
   const [error, setError] = useState(null)
 
@@ -59,6 +86,7 @@ export function StoreProvider({ children }) {
   const settingsRef = useRef(DEFAULT_SETTINGS)
   const sessionsRef = useRef([])
   const mocksRef = useRef([])
+  const attemptsRef = useRef([])
   const authUserRef = useRef(null)
   const hydratingRef = useRef(false)
   const pushTimerRef = useRef(null)
@@ -68,21 +96,24 @@ export function StoreProvider({ children }) {
     let cancelled = false
     ;(async () => {
       try {
-        const [s, t, sess, m] = await Promise.all([
+        const [s, t, sess, m, a] = await Promise.all([
           loadSettings(),
           loadTopicStates(),
           loadStudySessions(),
           loadMockResults(),
+          loadAttempts(),
         ])
         if (cancelled) return
         statesRef.current = t
         settingsRef.current = s
         sessionsRef.current = sess || []
         mocksRef.current = m || []
+        attemptsRef.current = a || []
         setStates(t)
         setSettings(s)
         setSessions(sessionsRef.current)
         setMocks(mocksRef.current)
+        setAttempts(attemptsRef.current)
       } catch (e) {
         console.error('Failed to load store data:', e)
         setError(e)
@@ -102,6 +133,7 @@ export function StoreProvider({ children }) {
         states: statesRef.current,
         sessions: sessionsRef.current,
         mocks: mocksRef.current,
+        attempts: attemptsRef.current,
       }),
     [],
   )
@@ -132,16 +164,19 @@ export function StoreProvider({ children }) {
           const nextStates = merged.states || {}
           const nextSessions = merged.sessions || []
           const nextMocks = merged.mocks || []
+          const nextAttempts = merged.attempts || []
 
           settingsRef.current = nextSettings
           statesRef.current = nextStates
           sessionsRef.current = nextSessions
           mocksRef.current = nextMocks
+          attemptsRef.current = nextAttempts
 
           setSettings(nextSettings)
           setStates(nextStates)
           setSessions(nextSessions)
           setMocks(nextMocks)
+          setAttempts(nextAttempts)
 
           if (push) {
             await pushCloudSnapshot(
@@ -151,6 +186,7 @@ export function StoreProvider({ children }) {
                 states: nextStates,
                 sessions: nextSessions,
                 mocks: nextMocks,
+                attempts: nextAttempts,
               }),
             )
           }
@@ -231,6 +267,7 @@ export function StoreProvider({ children }) {
             states: statesRef.current,
             sessions: sessionsRef.current,
             mocks: mocksRef.current,
+            attempts: attemptsRef.current,
           }),
         )
         setLastSyncedAt(Date.now())
@@ -244,7 +281,7 @@ export function StoreProvider({ children }) {
     }, 1400)
 
     return () => clearTimeout(pushTimerRef.current)
-  }, [ready, authUser, settings, states, sessions, mocks])
+  }, [ready, authUser, settings, states, sessions, mocks, attempts])
 
   const signIn = useCallback(
     async (email, password) => {
@@ -316,18 +353,52 @@ export function StoreProvider({ children }) {
     setStates(nextStates)
   }, [])
 
-  // Topic assessment status: 'learnt' (green) | 'needs_work' (amber) | 'yet_to_learn' (red) | 'untriaged'
+  // Self-reported status. A "learnt" tap means LEARNING, not verified mastery.
+  // Practice evidence is the only path to MASTERED.
   const setStatus = useCallback(
     (topicId, status) => {
-      const existing = statesRef.current[topicId] || makeTopicState(topicId)
-      const next = {
+      const now = Date.now()
+      const existing = normalizeTopicState(
+        topicId,
+        statesRef.current[topicId] || makeTopicState(topicId),
+      )
+      const selfStatus = selfStatusFor(status)
+      let nextReview = existing.nextReviewAt
+      let lastStudiedAt = existing.lastStudiedAt
+
+      if (selfStatus === 'learnt') {
+        lastStudiedAt = lastStudiedAt || now
+        nextReview = nextReviewAt({
+          accuracy: existing.accuracy,
+          revisionCount: existing.revisionCount,
+          baseTime: now,
+          intervals: revisionIntervals(settingsRef.current),
+        })
+      } else if (selfStatus === 'needs_work') {
+        nextReview = now + 24 * 60 * 60 * 1000
+      } else if (selfStatus === 'untriaged') {
+        nextReview = null
+      }
+
+      const next = normalizeTopicState(topicId, {
         ...existing,
         topicId,
-        status,
-        updatedAt: Date.now(),
-      }
+        selfStatus,
+        lastStudiedAt,
+        nextReviewAt: nextReview,
+        updatedAt: now,
+      })
+
       commitStates({ ...statesRef.current, [topicId]: next })
       saveTopicState(next).catch((e) => console.error('Save topic status failed:', e))
+      updateSettings({
+        lastActivity: {
+          type: 'topic_status',
+          topicId,
+          status: next.status,
+          at: now,
+        },
+      })
     },
     [commitStates],
   )
@@ -335,7 +406,7 @@ export function StoreProvider({ children }) {
   const cycleStatus = useCallback(
     (topicId) => {
       const order = ['untriaged', 'learnt', 'needs_work', 'yet_to_learn']
-      const current = statesRef.current[topicId]?.status || 'untriaged'
+      const current = normalizeTopicState(topicId, statesRef.current[topicId]).selfStatus
       const next = order[(order.indexOf(current) + 1) % order.length]
       setStatus(topicId, next)
     },
@@ -346,9 +417,33 @@ export function StoreProvider({ children }) {
     (topics, status) => {
       const nextStates = { ...statesRef.current }
       const writes = []
+      const now = Date.now()
+      const selfStatus = selfStatusFor(status)
       for (const t of topics) {
-        const existing = nextStates[t.id] || makeTopicState(t.id)
-        const next = { ...existing, topicId: t.id, status, updatedAt: Date.now() }
+        const existing = normalizeTopicState(
+          t.id,
+          nextStates[t.id] || makeTopicState(t.id),
+        )
+        const next = normalizeTopicState(t.id, {
+          ...existing,
+          topicId: t.id,
+          selfStatus,
+          lastStudiedAt:
+            selfStatus === 'learnt' ? existing.lastStudiedAt || now : existing.lastStudiedAt,
+          nextReviewAt:
+            selfStatus === 'learnt'
+              ? existing.nextReviewAt ||
+                nextReviewAt({
+                  accuracy: existing.accuracy,
+                  revisionCount: existing.revisionCount,
+                  baseTime: now,
+                  intervals: revisionIntervals(settingsRef.current),
+                })
+              : selfStatus === 'needs_work'
+                ? now + 24 * 60 * 60 * 1000
+                : existing.nextReviewAt,
+          updatedAt: now,
+        })
         nextStates[t.id] = next
         writes.push(saveTopicState(next))
       }
@@ -356,6 +451,82 @@ export function StoreProvider({ children }) {
       Promise.all(writes).catch((e) => console.error('Bulk save failed:', e))
     },
     [commitStates],
+  )
+
+  /**
+   * Record one answered question and update the topic's evidence-backed state.
+   * This is the only place that can create verified mastery.
+   */
+  const recordAttempt = useCallback(
+    (attempt) => {
+      if (!attempt?.topicId) return
+      const now = attempt.answeredAt || Date.now()
+      const saved = {
+        ...attempt,
+        id: attempt.id || makeAttemptId(),
+        answeredAt: now,
+        correct: Boolean(attempt.correct),
+      }
+
+      const nextAttempts = [saved, ...attemptsRef.current].slice(0, 2000)
+      attemptsRef.current = nextAttempts
+      setAttempts(nextAttempts)
+      saveAttempt(saved).catch((e) => console.error('Save attempt failed:', e))
+
+      const existing = normalizeTopicState(
+        saved.topicId,
+        statesRef.current[saved.topicId] || makeTopicState(saved.topicId),
+      )
+      const totalQuestions = existing.totalQuestions + 1
+      const totalCorrect = existing.totalCorrect + (saved.correct ? 1 : 0)
+      const attemptsCount = existing.attempts + 1
+      const accuracy = totalCorrect / totalQuestions
+      const revisionCount =
+        existing.nextReviewAt && existing.nextReviewAt <= now
+          ? existing.revisionCount + 1
+          : existing.revisionCount
+
+      const next = normalizeTopicState(saved.topicId, {
+        ...existing,
+        attempts: attemptsCount,
+        totalQuestions,
+        totalCorrect,
+        lastScore: Math.round(accuracy * 100),
+        masteryScore: Math.round(accuracy * 100),
+        verifiedMastered:
+          attemptsCount >= 5 && accuracy >= 0.8,
+        recentResults: [...(existing.recentResults || []), saved.correct].slice(-10),
+        lastStudiedAt: existing.lastStudiedAt || now,
+        lastReviewedAt: now,
+        revisionCount,
+        nextReviewAt: nextReviewAt({
+          accuracy,
+          revisionCount,
+          baseTime: now,
+          intervals: revisionIntervals(settingsRef.current),
+        }),
+        updatedAt: now,
+      })
+
+      commitStates({ ...statesRef.current, [saved.topicId]: next })
+      saveTopicState(next).catch((e) => console.error('Save topic mastery failed:', e))
+      updateSettings({
+        lastActivity: {
+          type: 'practice',
+          topicId: saved.topicId,
+          status: next.status,
+          at: now,
+        },
+      })
+    },
+    [commitStates],
+  )
+
+  const recordAttempts = useCallback(
+    (list) => {
+      for (const attempt of list || []) recordAttempt(attempt)
+    },
+    [recordAttempt],
   )
 
   const updateSettings = useCallback((patch) => {
@@ -420,26 +591,31 @@ export function StoreProvider({ children }) {
   const resetAllAssessments = useCallback(async () => {
     const fresh = {}
     for (const topic of FULL_TOPICS) {
-      fresh[topic.id] = makeTopicState(topic.id)
+      fresh[topic.id] = emptyTopicState(topic.id)
     }
     commitStates(fresh)
     await Promise.all(FULL_TOPICS.map((t) => saveTopicState(fresh[t.id])))
+    updateSettings({
+      lastActivity: null,
+    })
   }, [commitStates])
 
   const wipeEverything = useCallback(async () => {
     await resetEverything()
     const fresh = {}
     for (const topic of FULL_TOPICS) {
-      fresh[topic.id] = makeTopicState(topic.id)
+      fresh[topic.id] = emptyTopicState(topic.id)
     }
     statesRef.current = fresh
     settingsRef.current = { ...DEFAULT_SETTINGS }
     sessionsRef.current = []
     mocksRef.current = []
+    attemptsRef.current = []
     setStates(fresh)
     setSettings({ ...DEFAULT_SETTINGS })
     setSessions([])
     setMocks([])
+    setAttempts([])
     setCurrentView('dashboard')
   }, [])
 
@@ -458,6 +634,7 @@ export function StoreProvider({ children }) {
     states,
     sessions,
     mocks,
+    attempts,
     currentView,
     setCurrentView,
     activeSubjects,
@@ -465,6 +642,8 @@ export function StoreProvider({ children }) {
     setStatus,
     cycleStatus,
     bulkSetSection,
+    recordAttempt,
+    recordAttempts,
     updateSettings,
     setSelectedSubjects,
     completeOnboarding,

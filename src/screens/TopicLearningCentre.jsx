@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useStore } from '../state/useStore.jsx'
 import { GET_SUBJECT_TOPICS, FULL_TOPIC_MAP } from '../data/fullSyllabus.js'
 import { getLessonForTopic } from '../data/lessonsData.js'
+import { normalizeTopicState, TOPIC_STATE_META } from '../lib/progress.js'
 import {
   generateLesson,
   generateQuestions,
@@ -48,8 +49,8 @@ function normalizeAiLesson(raw) {
   }
 }
 
-export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
-  const { activeSubjects, states, setStatus, authUser } = useStore()
+export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onOpenPractice }) {
+  const { activeSubjects, states, setStatus, authUser, recordAttempt } = useStore()
 
   // Deep links (syllabus / diagnostic / planner) must open the topic's own
   // subject, not whichever subject happens to be first in the tab bar.
@@ -101,19 +102,35 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
 
   // Restore any AI lesson cached for this topic and clear stale drill state.
   useEffect(() => {
-    setAiLesson(loadCachedLesson(topic.id))
+    setAiLesson(loadCachedLesson(topic.id, authUser?.id))
     setAiLessonError(null)
     setAiQuestions(null)
     setAiQuestionsError(null)
     setAiAnswers({})
     setQuizAnswers({})
-  }, [topic.id])
+  }, [topic.id, authUser?.id])
 
   const localLesson = useMemo(() => getLessonForTopic(topic), [topic])
   const lesson = aiLesson ? normalizeAiLesson(aiLesson) : localLesson
   const hasRhymes = Boolean(lesson?.rhymes?.length)
-  const topicStatus = states[topic.id]?.status || 'untriaged'
+  const topicState = normalizeTopicState(topic.id, states[topic.id])
   const isUsingAiLesson = Boolean(aiLesson)
+  const isPlaceholder = Boolean(localLesson?.isPlaceholder) && !isUsingAiLesson
+  const prerequisiteTopics = (topic.prerequisites || [])
+    .map((id) => FULL_TOPIC_MAP[id])
+    .filter(Boolean)
+  const relatedTopics = useMemo(
+    () =>
+      GET_SUBJECT_TOPICS(topic.subjectId)
+        .filter(
+          (candidate) =>
+            candidate.id !== topic.id &&
+            candidate.sectionId === topic.sectionId &&
+            !(topic.prerequisites || []).includes(candidate.id),
+        )
+        .slice(0, 3),
+    [topic],
+  )
 
   const runAiRhymes = async () => {
     if (!authUser) {
@@ -125,7 +142,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
     try {
       const result = await generateLesson(topic.id, { force: true })
       setAiLesson(result.lesson)
-      saveCachedLesson(topic.id, result.lesson)
+      saveCachedLesson(topic.id, result.lesson, authUser?.id)
     } catch (error) {
       setAiRhymesError(error.message || 'Failed to generate cram rhymes.')
     } finally {
@@ -143,7 +160,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
     try {
       const result = await generateLesson(topic.id)
       setAiLesson(result.lesson)
-      saveCachedLesson(topic.id, result.lesson)
+      saveCachedLesson(topic.id, result.lesson, authUser?.id)
     } catch (error) {
       setAiLessonError(error.message || 'AI lesson generation failed.')
     } finally {
@@ -173,22 +190,14 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
     }
   }
 
-  const statusLabel =
-    topicStatus === 'learnt'
-      ? 'Learnt'
-      : topicStatus === 'needs_work'
-      ? 'Needs work'
-      : topicStatus === 'yet_to_learn'
-      ? 'Yet to learn'
-      : 'Untriaged'
-
+  const statusLabel = TOPIC_STATE_META[topicState.status].label
   const statusTone =
-    topicStatus === 'learnt'
+    topicState.status === 'mastered'
       ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-      : topicStatus === 'needs_work'
+      : topicState.status === 'needs_review'
       ? 'border-amber-400/25 bg-amber-400/10 text-amber-200'
-      : topicStatus === 'yet_to_learn'
-      ? 'border-rose-400/25 bg-rose-400/10 text-rose-200'
+      : topicState.status === 'learning'
+      ? 'border-sky-400/25 bg-sky-400/10 text-sky-200'
       : 'border-white/10 bg-white/[0.04] text-slate-400'
 
   return (
@@ -198,14 +207,14 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
         <div>
           <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
             <IconGraduationCap className="h-3.5 w-3.5" />
-            AI Topic Learning Centre
+            Learn
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
-            Syllabus lessons & worked examples
+            Lessons & worked examples
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">
-            Clear explanations, key formulas, common pitfalls, and verified resources — one topic at
-            a time.
+            Study one topic at a time, then prove it with practice. Reading alone never counts as
+            mastery.
           </p>
         </div>
 
@@ -261,7 +270,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
           <div className="space-y-0.5">
             {effectiveSubjectTopics.map((t) => {
               const isSelected = t.id === topic.id
-              const st = states[t.id]?.status || 'untriaged'
+              const st = normalizeTopicState(t.id, states[t.id]).status
 
               return (
                 <button
@@ -283,13 +292,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                   </span>
                   <span
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      st === 'learnt'
-                        ? 'bg-emerald-400/80'
-                        : st === 'needs_work'
-                        ? 'bg-amber-400/80'
-                        : st === 'yet_to_learn'
-                        ? 'bg-rose-400/80'
-                        : 'bg-slate-600'
+                      TOPIC_STATE_META[st].dotClass
                     }`}
                   />
                 </button>
@@ -317,16 +320,75 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
               {lesson.introduction}
             </p>
 
+            {isPlaceholder && (
+              <div className="mt-3 space-y-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-200/90">
+                  What this page can honestly show
+                </p>
+                {lesson.scope && (
+                  <p className="text-sm leading-relaxed text-slate-300">{lesson.scope}</p>
+                )}
+                {lesson.objectives?.length > 0 && (
+                  <ul className="space-y-1.5 text-sm text-slate-300">
+                    {lesson.objectives.map((objective, index) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-amber-300/70" />
+                        <span>{objective}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-xs leading-relaxed text-slate-500">
+                  No definitions, worked examples, or answer keys are shown here because they have
+                  not been authored for this topic yet. Generate an AI lesson above, or practise the
+                  questions that already exist.
+                </p>
+              </div>
+            )}
+
+            {prerequisiteTopics.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-500">Builds on</span>
+                {prerequisiteTopics.map((prerequisite) => {
+                  const prerequisiteState = normalizeTopicState(
+                    prerequisite.id,
+                    states[prerequisite.id],
+                  )
+                  return (
+                    <button
+                      key={prerequisite.id}
+                      type="button"
+                      onClick={() => setSelectedTopicId(prerequisite.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06]"
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          TOPIC_STATE_META[prerequisiteState.status].dotClass
+                        }`}
+                      />
+                      {prerequisite.title}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
             <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span
                   className={`rounded-md px-2 py-0.5 font-medium ${
                     isUsingAiLesson
                       ? 'border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]'
+                      : isPlaceholder
+                      ? 'border border-amber-400/20 bg-amber-400/10 text-amber-200'
                       : 'bg-white/[0.05] text-slate-400'
                   }`}
                 >
-                  {isUsingAiLesson ? 'AI-assisted lesson' : 'Curated lesson'}
+                  {isUsingAiLesson
+                    ? 'AI-assisted lesson'
+                    : isPlaceholder
+                    ? 'Syllabus outline only'
+                    : 'Curated lesson'}
                 </span>
                 {isUsingAiLesson && aiLesson?.source ? (
                   <span className="text-slate-500">{aiLesson.source}</span>
@@ -503,9 +565,20 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                             key={oIdx}
                             type="button"
                             disabled={answered}
-                            onClick={() =>
+                            onClick={() => {
                               setQuizAnswers((previous) => ({ ...previous, [qIdx]: letter }))
-                            }
+                              recordAttempt({
+                                id: `lesson-${topic.id}-${qIdx}-${Date.now()}`,
+                                topicId: topic.id,
+                                subjectId: topic.subjectId,
+                                questionId: `lesson-${topic.id}-${qIdx}`,
+                                selectedOption: letter,
+                                correctOption: quiz.correct,
+                                correct: letter === quiz.correct,
+                                source: 'lesson_check',
+                                answeredAt: Date.now(),
+                              })
+                            }}
                             className={`flex items-center justify-between gap-2 rounded-xl border p-3.5 text-left text-sm transition ${
                               answered
                                 ? isCorrect
@@ -731,12 +804,23 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                               key={letter}
                               type="button"
                               disabled={revealed}
-                              onClick={() =>
+                              onClick={() => {
                                 setAiAnswers((previous) => ({
                                   ...previous,
                                   [index]: letter,
                                 }))
-                              }
+                                recordAttempt({
+                                  id: `ai-${topic.id}-${question.id || index}-${Date.now()}`,
+                                  topicId: topic.id,
+                                  subjectId: topic.subjectId,
+                                  questionId: question.id || `ai-${topic.id}-${index}`,
+                                  selectedOption: letter,
+                                  correctOption: question.correctOption,
+                                  correct: letter === question.correctOption,
+                                  source: 'ai_drill',
+                                  answeredAt: Date.now(),
+                                })
+                              }}
                               className={`rounded-lg border p-2.5 text-left text-sm transition ${
                                 revealed && isCorrect
                                   ? 'border-emerald-400/35 bg-emerald-400/10 font-medium text-emerald-200'
@@ -826,21 +910,31 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
           <section className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:flex-row sm:items-center sm:p-5">
             <div>
               <span className="block text-sm font-medium text-slate-200">
-                Finished studying this lesson?
+                Finished reading this topic?
               </span>
               <span className="text-sm text-slate-500">
-                Update your status so it feeds into your study plan.
+                Self-report only moves you to Learning. Mastery needs practice evidence.
               </span>
             </div>
 
             <div className="flex flex-wrap gap-2">
+              {onOpenPractice && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPractice(topic.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#a7c4b4] px-4 py-2.5 text-sm font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2]"
+                >
+                  <IconTarget className="h-4 w-4" />
+                  Practise this topic
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setStatus(topic.id, 'learnt')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#a7c4b4] px-4 py-2.5 text-sm font-semibold text-[#0f1a16] transition hover:bg-[#b6d1c2]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.07]"
               >
                 <IconCheck className="h-4 w-4" />
-                Mark as learnt
+                Mark studied
               </button>
               <button
                 type="button"
@@ -848,7 +942,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount }) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3.5 py-2.5 text-sm font-medium text-amber-200 transition hover:bg-amber-400/15"
               >
                 <IconTarget className="h-4 w-4" />
-                Need more practice
+                Need more review
               </button>
             </div>
           </section>

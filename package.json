@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --test test",
     "preview": "vite preview",
     "pwa:icons": "node scripts/generate-pwa-icons.mjs",
     "pwa:check": "node scripts/smoke-pwa.mjs"

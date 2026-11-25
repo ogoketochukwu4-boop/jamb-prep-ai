@@ -190,21 +190,21 @@ export function toPlanWeeks(plan, startDate) {
   }))
 }
 
-export function loadCachedPlan() {
+export function loadCachedPlan(userId) {
   if (typeof localStorage === 'undefined') return null
   try {
-    const raw = localStorage.getItem(PLAN_KEY)
+    const raw = localStorage.getItem(`${PLAN_KEY}:${userId || 'guest'}`)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
   }
 }
 
-export function saveCachedPlan(plan, meta = {}) {
+export function saveCachedPlan(plan, meta = {}, userId) {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(
-      PLAN_KEY,
+      `${PLAN_KEY}:${userId || 'guest'}`,
       JSON.stringify({ plan, cachedAt: Date.now(), ...meta }),
     )
   } catch {
@@ -212,20 +212,23 @@ export function saveCachedPlan(plan, meta = {}) {
   }
 }
 
-export function loadCachedLesson(topicId) {
+export function loadCachedLesson(topicId, userId) {
   if (typeof localStorage === 'undefined' || !topicId) return null
   try {
-    const raw = localStorage.getItem(`${LESSON_PREFIX}${topicId}`)
+    const raw = localStorage.getItem(`${LESSON_PREFIX}${userId || 'guest'}:${topicId}`)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
   }
 }
 
-export function saveCachedLesson(topicId, lesson) {
+export function saveCachedLesson(topicId, lesson, userId) {
   if (typeof localStorage === 'undefined' || !topicId) return
   try {
-    localStorage.setItem(`${LESSON_PREFIX}${topicId}`, JSON.stringify(lesson))
+    localStorage.setItem(
+      `${LESSON_PREFIX}${userId || 'guest'}:${topicId}`,
+      JSON.stringify(lesson),
+    )
   } catch {
     // Ignore quota errors; the lesson stays visible in memory.
   }

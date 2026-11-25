@@ -1,4 +1,6 @@
 import { idbGet, idbGetAll, idbPut, idbDelete, idbClearAll } from './db.js'
+import { emptyTopicState, normalizeTopicState } from './progress.js'
+import { DEFAULT_REVISION_INTERVALS, MAX_REVISION_REMINDERS } from './revision.js'
 
 export const SETTINGS_KEY = 'jamb_app_profile'
 
@@ -13,23 +15,16 @@ export const DEFAULT_SETTINGS = {
   selectedSubjectIds: ['english', 'maths', 'physics', 'chemistry'],
   restDays: [0], // Sunday
   theme: 'dark',
+  revisionIntervals: DEFAULT_REVISION_INTERVALS,
+  maxRevisionReminders: MAX_REVISION_REMINDERS,
+  sessionOverrides: {},
+  lastActivity: null,
   onboarded: false,
   updatedAt: 0,
 }
 
 export function makeTopicState(topicId) {
-  return {
-    topicId,
-    status: 'untriaged', // untriaged | learnt | needs_work | yet_to_learn
-    attempts: 0,
-    masteryScore: 0,
-    lastScore: 0,
-    lastStudiedAt: null,
-    nextReviewAt: null,
-    totalQuestions: 0,
-    totalCorrect: 0,
-    updatedAt: Date.now(),
-  }
+  return emptyTopicState(topicId)
 }
 
 export async function loadSettings() {
@@ -45,12 +40,12 @@ export async function saveSettings(settings) {
 export async function loadTopicStates() {
   const rows = await idbGetAll('topicStates')
   const map = {}
-  for (const row of rows) map[row.topicId] = row
+  for (const row of rows) map[row.topicId] = normalizeTopicState(row.topicId, row)
   return map
 }
 
 export async function saveTopicState(state) {
-  await idbPut('topicStates', { ...state, updatedAt: Date.now() })
+  await idbPut('topicStates', normalizeTopicState(state.topicId, state))
 }
 
 export async function deleteTopicState(topicId) {
@@ -71,6 +66,19 @@ export async function loadMockResults() {
 
 export async function saveMockResult(mockResult) {
   await idbPut('mocks', { ...mockResult, recordedAt: Date.now() })
+}
+
+export async function loadAttempts() {
+  const rows = await idbGetAll('attempts')
+  return rows.sort((a, b) => (b.answeredAt || 0) - (a.answeredAt || 0))
+}
+
+export async function saveAttempt(attempt) {
+  await idbPut('attempts', {
+    ...attempt,
+    id: attempt.id || `attempt-${attempt.answeredAt || Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    answeredAt: attempt.answeredAt || Date.now(),
+  })
 }
 
 export async function resetEverything() {
@@ -95,6 +103,9 @@ export async function applySnapshot(snapshot) {
   }
   for (const mock of snapshot.mocks || []) {
     if (mock?.id) writes.push(idbPut('mocks', mock))
+  }
+  for (const attempt of snapshot.attempts || []) {
+    if (attempt?.id) writes.push(idbPut('attempts', attempt))
   }
   await Promise.all(writes)
 }

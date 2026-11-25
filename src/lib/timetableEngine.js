@@ -1,153 +1,222 @@
-// Algorithmic 6-Week Visual Timetable Generator
-import { GET_SUBJECT_TOPICS, FULL_TOPIC_MAP } from '../data/fullSyllabus.js'
-import { SUBJECT_MAP } from '../data/jambCatalogue.js'
+// Deterministic six-week study timetable.
+//
+// The plan is built from the real calendar (local dates, real weekday names),
+// respects rest days, and prioritises due revision before new material. It
+// never invents a topic title or a fixed "week 3 is geometry" narrative.
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+import { GET_SUBJECT_TOPICS } from '../data/fullSyllabus.js'
+import { normalizeTopicState, TOPIC_STATE } from './progress.js'
 
-export function generateSixWeekPlan(activeSubjects, states, dailyHours = 3, startDateStr) {
-  const activeTopics = activeSubjects.flatMap((s) => GET_SUBJECT_TOPICS(s.id))
-  
-  // Categorize topics based on assessment
-  const foundationalTopics = []
-  const yetToLearnTopics = []
-  const needsWorkTopics = []
-  const learntTopics = []
+const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+]
 
-  activeTopics.forEach((t) => {
-    const st = states[t.id]?.status || 'untriaged'
-    if (t.prerequisites && t.prerequisites.length > 0 && st !== 'learnt') {
-      foundationalTopics.push(t)
-    } else if (st === 'yet_to_learn' || st === 'untriaged') {
-      yetToLearnTopics.push(t)
-    } else if (st === 'needs_work') {
-      needsWorkTopics.push(t)
-    } else {
-      learntTopics.push(t)
-    }
-  })
+const WEEK_TITLES = [
+  'Stabilise the foundations',
+  'Close the prerequisite gaps',
+  'Build accuracy under pressure',
+  'Mixed practice and repair',
+  'Timed sections and weak spots',
+  'Full mocks and final repair',
+]
 
-  // Priority pool for scheduling: Foundations first, then YetToLearn, then NeedsWork, then periodic reviews of Learnt
-  const priorityPool = [
-    ...foundationalTopics,
-    ...yetToLearnTopics,
-    ...needsWorkTopics,
-    ...learntTopics,
-  ]
+function parseLocalDate(value) {
+  if (!value) {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value))
+  if (!match) return parseLocalDate(null)
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
 
-  // Track cursor per subject to ensure daily subject balance
-  const subjectPools = {}
-  activeSubjects.forEach((s) => {
-    subjectPools[s.id] = priorityPool.filter((t) => t.subjectId === s.id)
-  })
+function toDateString(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
 
-  const subjectCursors = {}
-  activeSubjects.forEach((s) => {
-    subjectCursors[s.id] = 0
-  })
+function addDays(date, count) {
+  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  copy.setDate(copy.getDate() + count)
+  return copy
+}
 
+function topicPriority(state, now) {
+  if (state.nextReviewAt && state.nextReviewAt <= now) return 0
+  if (state.status === TOPIC_STATE.NEEDS_REVIEW) return 1
+  if (state.status === TOPIC_STATE.LEARNING) return 2
+  if (state.status === TOPIC_STATE.NOT_STARTED) return 3
+  return 4
+}
+
+function buildSubjectQueues(activeSubjects, states, now) {
+  const queues = new Map()
+  for (const subject of activeSubjects) {
+    const topics = GET_SUBJECT_TOPICS(subject.id)
+      .map((topic) => ({
+        topic,
+        state: normalizeTopicState(topic.id, states[topic.id]),
+      }))
+      .sort((a, b) => {
+        const priority = topicPriority(a.state, now) - topicPriority(b.state, now)
+        if (priority !== 0) return priority
+        if (a.state.nextReviewAt && b.state.nextReviewAt) {
+          return a.state.nextReviewAt - b.state.nextReviewAt
+        }
+        return a.topic.id.localeCompare(b.topic.id)
+      })
+    queues.set(subject.id, topics)
+  }
+  return queues
+}
+
+function makeSession({
+  planKey,
+  weekNumber,
+  dayIndex,
+  date,
+  subject,
+  topic,
+  sessionType,
+  durationMinutes,
+  targetQuestions,
+}) {
+  return {
+    id: `${planKey}-w${weekNumber}-d${dayIndex}-${sessionType}-${topic.id}`,
+    weekNumber,
+    dayNumber: dayIndex + 1,
+    dateStr: toDateString(date),
+    dayName: DAY_NAMES[date.getDay()],
+    subjectId: subject.id,
+    topicId: topic.id,
+    topicTitle: topic.title,
+    sessionType,
+    durationMinutes,
+    targetQuestions,
+    learningObjectives: (topic.objectives || []).slice(0, 2),
+    revision: sessionType === 'revision',
+  }
+}
+
+export function generateSixWeekPlan(
+  activeSubjects = [],
+  states = {},
+  dailyHours = 3,
+  startDateStr,
+  options = {},
+) {
+  const now = options.now || Date.now()
+  const restDays = Array.isArray(options.restDays) ? options.restDays : [0]
+  const startDate = parseLocalDate(startDateStr || options.startDate)
+  const planKey = `plan-${toDateString(startDate)}`
+  const dailyMinutes = Math.max(30, Math.round((Number(dailyHours) || 3) * 60))
+  const subjects = activeSubjects.filter(Boolean)
+  const queues = buildSubjectQueues(subjects, states, now)
+  const cursors = new Map(subjects.map((subject) => [subject.id, 0]))
+  const seen = new Set()
   const weeks = []
-  const startDate = startDateStr ? new Date(startDateStr) : new Date()
 
-  // 6 Weeks = 42 Days
-  for (let w = 1; w <= 6; w++) {
+  const nextTopic = (subjectId, preferRevisionFirst) => {
+    const queue = queues.get(subjectId) || []
+    if (!queue.length) return null
+    const cursor = cursors.get(subjectId) || 0
+    const ordered = queue.map((_, index) => queue[(cursor + index) % queue.length])
+    const unused = ordered.filter((entry) => !seen.has(`${subjectId}:${entry.topic.id}`))
+    const pool = unused.length ? unused : ordered
+
+    let choice = pool[0]
+    if (preferRevisionFirst) {
+      const revision = pool.find((entry) => topicPriority(entry.state, now) <= 1)
+      if (revision) choice = revision
+    }
+
+    cursors.set(subjectId, cursor + ordered.indexOf(choice) + 1)
+    seen.add(`${subjectId}:${choice.topic.id}`)
+    return choice
+  }
+
+  for (let weekNumber = 1; weekNumber <= 6; weekNumber += 1) {
     const days = []
+    const weekStart = addDays(startDate, (weekNumber - 1) * 7)
 
-    for (let d = 0; d < 7; d++) {
-      const dayIndex = (w - 1) * 7 + d
-      const dayDate = new Date(startDate)
-      dayDate.setDate(startDate.getDate() + dayIndex)
-      const dayName = DAYS[d]
-      const isSunday = d === 6 // Sunday is mock / comprehensive review day
-
+    for (let dayOffset = 0; dayOffset < 7; dayOffset += 1) {
+      const date = addDays(weekStart, dayOffset)
+      const dayIndex = (weekNumber - 1) * 7 + dayOffset
+      const isRest = restDays.includes(date.getDay())
+      const isLastStudyDay =
+        dayOffset === 6 ||
+        (dayOffset === 5 && restDays.includes(0))
       const sessions = []
 
-      if (isSunday) {
-        // Sunday: Weekly CBT Simulation & Error Review
+      if (!isRest && isLastStudyDay) {
         sessions.push({
-          id: `w${w}-d${d}-mock`,
-          weekNumber: w,
+          id: `${planKey}-w${weekNumber}-d${dayIndex}-weekly-check`,
+          weekNumber,
           dayNumber: dayIndex + 1,
-          dateStr: dayDate.toISOString().slice(0, 10),
-          dayName,
-          subjectId: 'english',
-          topicId: 'E-REV',
-          topicTitle: `Week ${w} Mock & Diagnostic Review`,
+          dateStr: toDateString(date),
+          dayName: DAY_NAMES[date.getDay()],
+          subjectId: 'mixed',
+          topicId: 'weekly-check',
+          topicTitle: `Week ${weekNumber} check: timed mixed questions`,
           sessionType: 'mock',
-          durationMinutes: 90,
-          targetQuestions: 60,
+          durationMinutes: Math.min(120, Math.max(45, Math.round(dailyMinutes * 0.7))),
+          targetQuestions: 40,
           learningObjectives: [
-            'Simulate 1-hour timed exam conditions across all 4 subjects',
-            'Identify incorrect answers and log root causes in personal error journal',
+            'Work under a real time limit',
+            'Log every wrong answer before leaving the session',
           ],
+          revision: false,
         })
-      } else {
-        // Mon-Sat: Schedule 2 balanced sessions per day from 2 distinct subjects
-        // Subject rotation: alternating pairs (e.g. Subj 0 & 1, then Subj 2 & 3, etc.)
-        const pairIndex = d % 2 === 0 ? [0, 1] : [2, 3]
-        const firstSubj = activeSubjects[pairIndex[0]] || activeSubjects[0]
-        const secondSubj = activeSubjects[pairIndex[1]] || activeSubjects[1] || activeSubjects[0]
+      }
 
-        // Session 1
-        const pool1 = subjectPools[firstSubj.id] || []
-        const cursor1 = subjectCursors[firstSubj.id] % Math.max(1, pool1.length)
-        const topic1 = pool1[cursor1] || activeTopics[0]
-        subjectCursors[firstSubj.id] += 1
+      if (!isRest) {
+        const sessionCount = dailyMinutes <= 60 ? 1 : 2
+        const minutesEach = Math.max(20, Math.round(dailyMinutes / sessionCount))
+        const startSubjectIndex = (weekNumber * 7 + dayOffset) % Math.max(1, subjects.length)
 
-        sessions.push({
-          id: `w${w}-d${d}-s1`,
-          weekNumber: w,
-          dayNumber: dayIndex + 1,
-          dateStr: dayDate.toISOString().slice(0, 10),
-          dayName,
-          subjectId: firstSubj.id,
-          topicId: topic1.id,
-          topicTitle: topic1.title,
-          sessionType: states[topic1.id]?.status === 'needs_work' ? 'revision' : 'new_topic',
-          durationMinutes: Math.round((dailyHours * 60) / 2),
-          targetQuestions: 25,
-          learningObjectives: topic1.objectives || [
-            `Understand foundational principles of ${topic1.title}`,
-            'Solve 25 UTME multiple-choice questions with full explanations',
-          ],
-        })
-
-        // Session 2
-        const pool2 = subjectPools[secondSubj.id] || []
-        const cursor2 = subjectCursors[secondSubj.id] % Math.max(1, pool2.length)
-        const topic2 = pool2[cursor2] || activeTopics[1] || activeTopics[0]
-        subjectCursors[secondSubj.id] += 1
-
-        sessions.push({
-          id: `w${w}-d${d}-s2`,
-          weekNumber: w,
-          dayNumber: dayIndex + 1,
-          dateStr: dayDate.toISOString().slice(0, 10),
-          dayName,
-          subjectId: secondSubj.id,
-          topicId: topic2.id,
-          topicTitle: topic2.title,
-          sessionType: states[topic2.id]?.status === 'needs_work' ? 'revision' : 'new_topic',
-          durationMinutes: Math.round((dailyHours * 60) / 2),
-          targetQuestions: 25,
-          learningObjectives: topic2.objectives || [
-            `Master key definitions and problem solving for ${topic2.title}`,
-            'Review common exam traps and calculation pitfalls',
-          ],
-        })
+        for (let slot = 0; slot < sessionCount; slot += 1) {
+          const subject = subjects[(startSubjectIndex + slot) % Math.max(1, subjects.length)]
+          if (!subject) continue
+          const entry = nextTopic(subject.id, slot === 0)
+          if (!entry) continue
+          const isRevision =
+            topicPriority(entry.state, now) <= 1 || entry.state.status === TOPIC_STATE.MASTERED
+          sessions.push(
+            makeSession({
+              planKey,
+              weekNumber,
+              dayIndex,
+              date,
+              subject,
+              topic: entry.topic,
+              sessionType: isRevision ? 'revision' : 'new_topic',
+              durationMinutes: minutesEach,
+              targetQuestions: Math.max(10, Math.round(minutesEach / 2)),
+            }),
+          )
+        }
       }
 
       days.push({
         dayNumber: dayIndex + 1,
-        dayName,
-        dateStr: dayDate.toISOString().slice(0, 10),
-        isSunday,
+        dayName: DAY_NAMES[date.getDay()],
+        dateStr: toDateString(date),
+        isRest,
         sessions,
       })
     }
 
     weeks.push({
-      weekNumber: w,
-      title: `Week ${w}: ${getWeekMilestoneTitle(w)}`,
+      weekNumber,
+      title: `Week ${weekNumber} · ${WEEK_TITLES[weekNumber - 1]}`,
       days,
     })
   }
@@ -155,21 +224,10 @@ export function generateSixWeekPlan(activeSubjects, states, dailyHours = 3, star
   return weeks
 }
 
-function getWeekMilestoneTitle(w) {
-  switch (w) {
-    case 1:
-      return 'Foundations, Number Systems & Mechanics Setup'
-    case 2:
-      return 'Algebraic Equations & Molecular Structure'
-    case 3:
-      return 'Geometry, Waves & Chemical Reactions'
-    case 4:
-      return 'Calculus, Electricity & Organic Synthesis'
-    case 5:
-      return 'Statistics, Modern Physics & Intensive Drills'
-    case 6:
-      return 'Full-Length CBT Mocks, Weakness Repair & Sprint'
-    default:
-      return `Study Block ${w}`
-  }
+/** Finds sessions that should have happened already but were not completed. */
+export function missedSessions(weeks = [], completedIds = new Set(), todayStr = toDateString(new Date())) {
+  return weeks
+    .flatMap((week) => week.days)
+    .flatMap((day) => day.sessions.map((session) => ({ ...session, day })))
+    .filter((session) => session.dateStr < todayStr && !completedIds.has(session.id))
 }

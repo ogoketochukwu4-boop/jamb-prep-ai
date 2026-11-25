@@ -1,172 +1,189 @@
-// AI Diagnostic & Knowledge Gap Analysis Engine
+// Rule-based knowledge diagnosis.
+//
+// This is the offline fallback used when no server AI call has been made. It
+// reads the same canonical progress model as every other screen, so a topic
+// marked "studied" is never described as mastered without evidence.
+
 import { GET_SUBJECT_TOPICS, FULL_TOPIC_MAP } from '../data/fullSyllabus.js'
-import { SUBJECT_MAP } from '../data/jambCatalogue.js'
+import {
+  normalizeTopicState,
+  readinessFromCounts,
+  topicCounts,
+  TOPIC_STATE,
+} from './progress.js'
+
+function confidenceFor(assessed, total) {
+  if (!total || assessed === 0) return { key: 'insufficient', label: 'Insufficient evidence' }
+  const ratio = assessed / total
+  if (ratio < 0.1) return { key: 'low', label: 'Low confidence' }
+  if (ratio < 0.35) return { key: 'medium', label: 'Medium confidence' }
+  return { key: 'high', label: 'High confidence' }
+}
 
 export function analyzeStudentKnowledge(activeSubjects, states) {
-  const activeTopics = activeSubjects.flatMap((s) => GET_SUBJECT_TOPICS(s.id))
-  
+  const activeTopics = activeSubjects.flatMap((subject) => GET_SUBJECT_TOPICS(subject.id))
+
   const whatIKnow = []
   const whatINeedToWorkOn = []
   const whatIDontKnowYet = []
   const untriaged = []
 
-  // Subject breakdown metrics
   const subjectMetrics = {}
-  activeSubjects.forEach((s) => {
-    subjectMetrics[s.id] = {
-      subject: s,
+  for (const subject of activeSubjects) {
+    subjectMetrics[subject.id] = {
+      subject,
       total: 0,
-      learnt: 0,
+      mastered: 0,
+      learning: 0,
       needsWork: 0,
       yetToLearn: 0,
+      assessed: 0,
       readinessPercent: 0,
     }
-  })
+  }
 
-  activeTopics.forEach((topic) => {
-    const sId = topic.subjectId
-    const status = states[topic.id]?.status || 'untriaged'
-    
-    if (subjectMetrics[sId]) {
-      subjectMetrics[sId].total += 1
-      if (status === 'learnt') subjectMetrics[sId].learnt += 1
-      else if (status === 'needs_work') subjectMetrics[sId].needsWork += 1
-      else if (status === 'yet_to_learn') subjectMetrics[sId].yetToLearn += 1
+  for (const topic of activeTopics) {
+    const state = normalizeTopicState(topic.id, states[topic.id])
+    const metrics = subjectMetrics[topic.subjectId]
+    if (metrics) {
+      metrics.total += 1
+      if (state.status === TOPIC_STATE.MASTERED) metrics.mastered += 1
+      else if (state.status === TOPIC_STATE.LEARNING) metrics.learning += 1
+      else if (state.status === TOPIC_STATE.NEEDS_REVIEW) metrics.needsWork += 1
+      else metrics.yetToLearn += 1
+      if (state.totalQuestions > 0) metrics.assessed += 1
     }
 
-    if (status === 'learnt') whatIKnow.push(topic)
-    else if (status === 'needs_work') whatINeedToWorkOn.push(topic)
-    else if (status === 'yet_to_learn') whatIDontKnowYet.push(topic)
-    else untriaged.push(topic)
-  })
-
-  // Calculate readiness percentage per subject
-  Object.values(subjectMetrics).forEach((sm) => {
-    if (sm.total > 0) {
-      sm.readinessPercent = Math.round(
-        ((sm.learnt * 1.0 + sm.needsWork * 0.5) / sm.total) * 100
-      )
+    if (state.selfStatus === 'learnt') whatIKnow.push(topic)
+    else if (state.status === TOPIC_STATE.NEEDS_REVIEW) whatINeedToWorkOn.push(topic)
+    else if (state.selfStatus === 'yet_to_learn' || state.status === TOPIC_STATE.NOT_STARTED) {
+      whatIDontKnowYet.push(topic)
+    } else {
+      untriaged.push(topic)
     }
-  })
+  }
 
-  // Weakest subjects ranked by lowest readiness percentage
-  const weakSubjects = Object.values(subjectMetrics)
-    .sort((a, b) => a.readinessPercent - b.readinessPercent)
+  for (const subject of activeSubjects) {
+    const metrics = subjectMetrics[subject.id]
+    const counts = topicCounts(GET_SUBJECT_TOPICS(subject.id), states)
+    metrics.readinessPercent = readinessFromCounts(counts).verifiedPercent
+    metrics.counts = counts
+  }
 
-  // Prerequisite blockers analysis:
-  // Identify topics that are marked "yet_to_learn" or "needs_work" which act as prerequisites for other topics
+  const weakSubjects = Object.values(subjectMetrics).sort(
+    (a, b) => a.readinessPercent - b.readinessPercent,
+  )
+
+  // Prerequisite blockers: a prerequisite that is not verified mastery blocks
+  // every topic that depends on it.
   const foundationalBlockers = []
-  activeTopics.forEach((topic) => {
-    if (topic.prerequisites && topic.prerequisites.length > 0) {
-      topic.prerequisites.forEach((preId) => {
-        const preTopic = FULL_TOPIC_MAP[preId]
-        if (preTopic) {
-          const preStatus = states[preId]?.status || 'untriaged'
-          if (preStatus !== 'learnt') {
-            foundationalBlockers.push({
-              blockerTopic: preTopic,
-              blockedTopic: topic,
-              status: preStatus,
-              reason: `${preTopic.title} is a foundational prerequisite for ${topic.title}. You must master this first before attempting higher level concepts.`,
-            })
-          }
-        }
-      })
+  for (const topic of activeTopics) {
+    for (const prerequisiteId of topic.prerequisites || []) {
+      const prerequisite = FULL_TOPIC_MAP[prerequisiteId]
+      if (!prerequisite) continue
+      const prerequisiteState = normalizeTopicState(prerequisiteId, states[prerequisiteId])
+      if (prerequisiteState.status !== TOPIC_STATE.MASTERED) {
+        foundationalBlockers.push({
+          blockerTopic: prerequisite,
+          blockedTopic: topic,
+          status: prerequisiteState.status,
+          reason: `${prerequisite.title} is a prerequisite for ${topic.title}. Your current evidence does not show mastery yet.`,
+        })
+      }
     }
-  })
+  }
 
-  // Deduplicate blockers
   const uniqueBlockerIds = new Set()
   const criticalFoundations = []
-  foundationalBlockers.forEach((fb) => {
-    if (!uniqueBlockerIds.has(fb.blockerTopic.id)) {
-      uniqueBlockerIds.add(fb.blockerTopic.id)
-      criticalFoundations.push(fb)
+  for (const blocker of foundationalBlockers) {
+    if (!uniqueBlockerIds.has(blocker.blockerTopic.id)) {
+      uniqueBlockerIds.add(blocker.blockerTopic.id)
+      criticalFoundations.push(blocker)
     }
-  })
+  }
 
-  // Knowledge Gap Clusters
+  const gaps = [...whatINeedToWorkOn, ...whatIDontKnowYet]
   const clusters = []
-  
-  // English Lexis & Grammar cluster
-  const englishGaps = [...whatINeedToWorkOn, ...whatIDontKnowYet].filter((t) => t.subjectId === 'english')
-  if (englishGaps.length >= 3) {
-    clusters.push({
-      id: 'cluster-eng',
-      name: 'English Lexis, Concord & Oral Mechanics',
+
+  const clusterSpecs = [
+    {
       subjectId: 'english',
-      severity: englishGaps.length > 7 ? 'Critical' : 'Moderate',
-      topics: englishGaps,
-      advice: 'The Use of English section contains 60 UTME questions. Grammar concord, idioms, and vowel sounds require focused repetition rather than single cramming.',
-    })
-  }
-
-  // Maths Algebra & Calculus cluster
-  const mathsGaps = [...whatINeedToWorkOn, ...whatIDontKnowYet].filter((t) => t.subjectId === 'maths')
-  if (mathsGaps.length >= 3) {
-    clusters.push({
-      id: 'cluster-mth',
-      name: 'Mathematical Foundations (Algebra, Calculus & Geometry)',
+      threshold: 3,
+      id: 'cluster-eng',
+      name: 'English lexis, concord & oral forms',
+      advice:
+        'Use of English carries 60 questions. Concord, idioms, and vowel sounds improve through short repeated drills, not one long cram.',
+    },
+    {
       subjectId: 'maths',
-      severity: mathsGaps.length > 10 ? 'Critical' : 'Moderate',
-      topics: mathsGaps,
-      advice: 'Polynomials, differentiation, and circle theorems carry high question weight in UTME. Solve at least 25 step-by-step calculations per topic.',
-    })
-  }
-
-  // Physics Mechanics & Electricity
-  const phyGaps = [...whatINeedToWorkOn, ...whatIDontKnowYet].filter((t) => t.subjectId === 'physics')
-  if (phyGaps.length >= 3) {
-    clusters.push({
-      id: 'cluster-phy',
-      name: 'Physics Mechanics, Waves & Current Electricity',
+      threshold: 3,
+      id: 'cluster-mth',
+      name: 'Mathematical foundations',
+      advice:
+        'Algebra, calculus, and geometry reward step-by-step practice. Work each example without looking, then check.',
+    },
+    {
       subjectId: 'physics',
-      severity: phyGaps.length > 15 ? 'Critical' : 'Moderate',
-      topics: phyGaps,
-      advice: 'Newtonian motion, work/energy, and simple A.C. circuits form the core calculation blocks. Master unit conversions and formula derivations.',
-    })
-  }
-
-  // Chemistry Stoichiometry & Organic
-  const chmGaps = [...whatINeedToWorkOn, ...whatIDontKnowYet].filter((t) => t.subjectId === 'chemistry')
-  if (chmGaps.length >= 3) {
-    clusters.push({
-      id: 'cluster-chm',
-      name: 'Chemistry Stoichiometry, Bonding & Hydrocarbons',
+      threshold: 3,
+      id: 'cluster-phy',
+      name: 'Physics mechanics, waves & electricity',
+      advice:
+        'Unit conversion and formula selection cause most lost marks. Practise one calculation family at a time.',
+    },
+    {
       subjectId: 'chemistry',
-      severity: chmGaps.length > 8 ? 'Critical' : 'Moderate',
-      topics: chmGaps,
-      advice: 'Mole concept, chemical equilibrium (Le Chatelier), and organic IUPAC nomenclature appear on almost every JAMB paper.',
-    })
+      threshold: 3,
+      id: 'cluster-chm',
+      name: 'Chemistry stoichiometry, bonding & organic',
+      advice:
+        'The mole concept and organic nomenclature are high-frequency. Build accuracy before speed.',
+    },
+  ]
+
+  for (const spec of clusterSpecs) {
+    const subjectGaps = gaps.filter((topic) => topic.subjectId === spec.subjectId)
+    if (subjectGaps.length >= spec.threshold) {
+      clusters.push({
+        id: spec.id,
+        name: spec.name,
+        subjectId: spec.subjectId,
+        severity: subjectGaps.length > 10 ? 'critical' : 'moderate',
+        topics: subjectGaps,
+        advice: spec.advice,
+      })
+    }
   }
 
-  // Recommended Priority Queue (What to study first):
-  // 1. Foundational blockers
-  // 2. Weakest subject topics needing work (quick wins)
-  // 3. Topics yet to learn from weakest subjects
   const studyPriorityQueue = [
-    ...criticalFoundations.map((f) => ({
-      ...f.blockerTopic,
-      priorityLevel: 'Urgent Foundational',
+    ...criticalFoundations.map((foundation) => ({
+      ...foundation.blockerTopic,
+      priorityLevel: 'Prerequisite',
       badgeColor: 'rose',
-      actionText: 'Study Foundation First',
+      actionText: 'Study the prerequisite first',
     })),
-    ...whatINeedToWorkOn.slice(0, 8).map((t) => ({
-      ...t,
-      priorityLevel: 'High-Yield Revision',
+    ...whatINeedToWorkOn.slice(0, 8).map((topic) => ({
+      ...topic,
+      priorityLevel: 'Revision',
       badgeColor: 'amber',
-      actionText: 'Revise & Validate with Questions',
+      actionText: 'Revise, then prove it with questions',
     })),
-    ...whatIDontKnowYet.slice(0, 10).map((t) => ({
-      ...t,
-      priorityLevel: 'Core Curriculum',
+    ...whatIDontKnowYet.slice(0, 10).map((topic) => ({
+      ...topic,
+      priorityLevel: 'New topic',
       badgeColor: 'emerald',
-      actionText: 'Read Structured Lesson',
+      actionText: 'Read the lesson or generate one',
     })),
   ]
 
+  const assessedCount = activeTopics.filter(
+    (topic) => normalizeTopicState(topic.id, states[topic.id]).totalQuestions > 0,
+  ).length
+  const confidence = confidenceFor(assessedCount, activeTopics.length)
+
   return {
     totalTopics: activeTopics.length,
+    assessedCount,
+    confidence,
     whatIKnow,
     whatINeedToWorkOn,
     whatIDontKnowYet,

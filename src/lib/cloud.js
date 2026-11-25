@@ -193,55 +193,79 @@ export async function syncStudyContext({ userId, settings, subjectIds, states })
 
   const subjects = [...new Set(subjectIds || [])].slice(0, 4)
   if (subjects.length) {
-    const { error: clearSubjectsError } = await supabase
-      .from('student_subjects')
-      .delete()
-      .eq('user_id', userId)
-    if (clearSubjectsError) {
-      throw friendly(clearSubjectsError, 'Could not sync your subjects.')
-    }
-
     const { error: subjectError } = await supabase
       .from('student_subjects')
-      .insert(
+      .upsert(
         subjects.map((subjectId) => ({
           user_id: userId,
           subject_id: subjectId,
           is_compulsory: subjectId === 'english',
         })),
+        { onConflict: 'user_id,subject_id' },
       )
     if (subjectError) throw friendly(subjectError, 'Could not sync your subjects.')
+
+    // Remove electives the candidate no longer selected, but never touch rows
+    // outside this user's account.
+    const keep = subjects.map((id) => `"${id}"`).join(',')
+    const { error: staleSubjectError } = await supabase
+      .from('student_subjects')
+      .delete()
+      .eq('user_id', userId)
+      .not('subject_id', 'in', `(${keep})`)
+    if (staleSubjectError) {
+      throw friendly(staleSubjectError, 'Could not clean up old subjects.')
+    }
   }
 
   const rows = Object.values(states || {})
     .filter(
       (state) =>
-        state && state.status && state.status !== 'untriaged' && state.topicId,
+        state &&
+        state.topicId &&
+        (state.selfStatus !== 'untriaged' ||
+          (Number(state.attempts) || 0) > 0),
     )
     .map((state) => ({
       user_id: userId,
       topic_id: state.topicId,
-      status: state.status,
+      status:
+        state.selfStatus === 'needs_work' || state.status === 'needs_review'
+          ? 'needs_work'
+          : state.selfStatus === 'learnt' ||
+              state.status === 'learning' ||
+              state.status === 'mastered'
+            ? 'learnt'
+            : 'yet_to_learn',
+      self_status: state.selfStatus || null,
       mastery_score:
-        state.status === 'learnt' ? 88 : state.status === 'needs_work' ? 45 : 12,
+        Number(state.masteryScore) ||
+        (state.status === 'mastered' ? 88 : state.status === 'needs_review' ? 45 : 12),
+      verified_mastered: Boolean(state.verifiedMastered),
+      attempts: Number(state.attempts) || 0,
+      last_score: Number(state.lastScore) || 0,
+      total_questions: Number(state.totalQuestions) || 0,
+      total_correct: Number(state.totalCorrect) || 0,
+      last_studied_at: toIsoTimestamp(state.lastStudiedAt),
+      next_review_at: toIsoTimestamp(state.nextReviewAt),
       updated_at: new Date(state.updatedAt || Date.now()).toISOString(),
     }))
 
-  const { error: clearAssessmentsError } = await supabase
-    .from('student_assessments')
-    .delete()
-    .eq('user_id', userId)
-  if (clearAssessmentsError) {
-    throw friendly(clearAssessmentsError, 'Could not sync your topic assessments.')
-  }
-
   for (let index = 0; index < rows.length; index += 100) {
     const chunk = rows.slice(index, index + 100)
-    const { error } = await supabase.from('student_assessments').insert(chunk)
+    const { error } = await supabase
+      .from('student_assessments')
+      .upsert(chunk, { onConflict: 'user_id,topic_id' })
     if (error) throw friendly(error, 'Could not sync your topic assessments.')
   }
 
   return { subjects: subjects.length, assessments: rows.length }
+}
+
+function toIsoTimestamp(value) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 function isoDate(value) {
@@ -250,7 +274,7 @@ function isoDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null
 }
 
-export function makeSnapshot({ settings, states, sessions, mocks }) {
+export function makeSnapshot({ settings, states, sessions, mocks, attempts }) {
   // Stamp the snapshot by the newest real edit, not by "now". A fresh device
   // therefore cannot outrank an existing cloud backup.
   const stamps = [
@@ -260,6 +284,7 @@ export function makeSnapshot({ settings, states, sessions, mocks }) {
     ...(mocks || []).map((mock) =>
       stamp(mock, ['updatedAt', 'recordedAt', 'completedAt', 'startedAt']),
     ),
+    ...(attempts || []).map((attempt) => stamp(attempt, ['answeredAt', 'updatedAt'])),
   ].filter((value) => typeof value === 'number' && Number.isFinite(value) && value > 0)
 
   return {
@@ -269,6 +294,7 @@ export function makeSnapshot({ settings, states, sessions, mocks }) {
     states: states || {},
     sessions: sessions || [],
     mocks: mocks || [],
+    attempts: (attempts || []).slice(0, 2000),
   }
 }
 
@@ -355,5 +381,9 @@ export function mergeSnapshots(local, remote) {
       'completedAt',
       'startedAt',
     ]),
+    attempts: mergeByKey(local.attempts, remote.attempts, [
+      'answeredAt',
+      'updatedAt',
+    ]).slice(0, 2000),
   }
 }

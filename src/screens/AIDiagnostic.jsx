@@ -65,10 +65,7 @@ export default function AIDiagnostic({
 
   const topicName = (topicId) => FULL_TOPIC_MAP[topicId]?.title || topicId
 
-  const totalAssessed =
-    analysis.whatIKnow.length +
-    analysis.whatINeedToWorkOn.length +
-    analysis.whatIDontKnowYet.length
+  const totalAssessed = analysis.assessedCount
 
   return (
     <div className="screen">
@@ -77,13 +74,13 @@ export default function AIDiagnostic({
         <div>
           <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
             <IconBrain className="w-3.5 h-3.5" />
-            Adaptive Knowledge Diagnosis
+            Progress · Diagnosis
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
-            AI Knowledge Diagnostic & Gap Analysis
+            Find the gap behind the gap
           </h1>
-          <p className="mt-1 text-sm leading-relaxed text-slate-400">
-            Algorithmic audit of your understanding across all 4 chosen subjects.
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-400">
+            Prerequisite-aware analysis of your assessments and practice evidence.
           </p>
         </div>
 
@@ -96,7 +93,35 @@ export default function AIDiagnostic({
         </button>
       </div>
 
-      {/* Live AI diagnosis through the authenticated Supabase Edge Function */}
+      <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.022] p-4">
+          <p className="text-xs text-slate-500">Evidence coverage</p>
+          <p className="mt-1 text-xl font-semibold text-slate-100">
+            {analysis.assessedCount}/{analysis.totalTopics}
+          </p>
+          <p className="text-xs text-slate-500">topics with real answers</p>
+        </div>
+        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.022] p-4">
+          <p className="text-xs text-slate-500">Diagnosis confidence</p>
+          <p className="mt-1 text-base font-semibold text-slate-100">
+            {analysis.confidence.label}
+          </p>
+          <p className="text-xs text-slate-500">
+            {analysis.confidence.key === 'insufficient'
+              ? 'complete a drill first'
+              : 'practice more to sharpen it'}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.022] p-4">
+          <p className="text-xs text-slate-500">Prerequisite blockers</p>
+          <p className="mt-1 text-xl font-semibold text-slate-100">
+            {analysis.criticalFoundations.length}
+          </p>
+          <p className="text-xs text-slate-500">foundations without mastery evidence</p>
+        </div>
+      </section>
+
+      {/* Live diagnosis through the authenticated Supabase Edge Function */}
       <div className="space-y-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5">
@@ -105,13 +130,14 @@ export default function AIDiagnostic({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold text-slate-100">Live AI Diagnosis</h2>
-                <span className="rounded border border-[#a7c4b4]/20 bg-[#a7c4b4]/10 px-1.5 py-0.5 text-xs font-medium text-[#b6d1c2]">
-                  Gemini-class reasoning
+                <h2 className="text-sm font-semibold text-slate-100">Server-side diagnosis</h2>
+                <span className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-xs font-medium text-slate-400">
+                  {analysis.confidence.label}
                 </span>
               </div>
               <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                Prerequisite-aware diagnosis of your synced assessments, generated on Supabase.
+                {analysis.assessedCount} of {analysis.totalTopics} topics have practice evidence.
+                Recommendations are only as strong as that evidence.
               </p>
             </div>
           </div>

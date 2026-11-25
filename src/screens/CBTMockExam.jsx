@@ -1,546 +1,634 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../state/useStore.jsx'
-import { assembleMockExamQuestions } from '../data/questionBank.js'
+import { QUESTION_BANK } from '../data/questionBank.js'
 import { SUBJECT_MAP } from '../data/jambCatalogue.js'
 import {
-  IconMonitor,
-  IconClock,
-  IconCheck,
-  IconChevronRight,
-  IconChevronLeft,
+  DRILL_DURATIONS,
+  DRILL_QUESTION_COUNTS,
+  UTME_FULL_MOCK,
+  examCoverage,
+  filterQuestions,
+  quotaForSubject,
+} from '../data/examSpecs.js'
+import {
   IconAlertTriangle,
-  IconAward,
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClock,
+  IconMonitor,
+  IconTarget,
   IconX,
 } from '../components/Icons.jsx'
 
-export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning }) {
-  const { activeSubjects, settings, recordMockExam } = useStore()
+const OPTION_KEYS = ['A', 'B', 'C', 'D']
 
-  // Exam phase: 'setup' | 'active' | 'results'
-  const [examPhase, setExamPhase] = useState('setup')
-  const [examMode, setExamMode] = useState('full') // 'full' | 'single'
-  const [selectedSingleSubject, setSelectedSingleSubject] = useState(activeSubjects[0]?.id || 'english')
-  const [durationMinutes, setDurationMinutes] = useState(120) // default 2 hours
-  const [timeRemaining, setTimeRemaining] = useState(120 * 60)
-  const [questions, setQuestions] = useState([])
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [answers, setAnswers] = useState({}) // { [qId]: 'A' | 'B' | 'C' | 'D' }
-  const [flagged, setFlagged] = useState({}) // { [qId]: boolean }
-  const [showSubmitModal, setShowSubmitModal] = useState(false)
-  const [examResult, setExamResult] = useState(null)
-  const [reviewTab, setReviewTab] = useState('all') // 'all' | 'incorrect'
-
-  const timerRef = useRef(null)
-
-  // Start exam
-  const handleStartExam = () => {
-    const targetSubjectIds =
-      examMode === 'full' ? activeSubjects.map((s) => s.id) : [selectedSingleSubject]
-    const assembled = assembleMockExamQuestions(targetSubjectIds)
-
-    setQuestions(assembled)
-    setCurrentIndex(0)
-    setAnswers({})
-    setFlagged({})
-    setTimeRemaining(durationMinutes * 60)
-    setExamPhase('active')
+function shuffle(list) {
+  const copy = [...list]
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
   }
+  return copy
+}
 
-  // Timer countdown
+function formatTime(totalSeconds) {
+  const hours = Math.floor(Math.max(0, totalSeconds) / 3600)
+  const minutes = Math.floor((Math.max(0, totalSeconds) % 3600) / 60)
+  const seconds = Math.max(0, totalSeconds) % 60
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning, onOpenPractice }) {
+  const { activeSubjects, settings, recordMockExam, recordAttempts } = useStore()
+
+  const [phase, setPhase] = useState('setup') // setup | active | results
+  const [mode, setMode] = useState('full')
+  const [singleSubjectId, setSingleSubjectId] = useState(activeSubjects[0]?.id || 'english')
+  const [drillMinutes, setDrillMinutes] = useState(15)
+  const [questions, setQuestions] = useState([])
+  const [index, setIndex] = useState(0)
+  const [answers, setAnswers] = useState({})
+  const [flagged, setFlagged] = useState({})
+  const [timeLeft, setTimeLeft] = useState(0)
+  const [durationSeconds, setDurationSeconds] = useState(UTME_FULL_MOCK.durationMinutes * 60)
+  const [showSubmit, setShowSubmit] = useState(false)
+  const [result, setResult] = useState(null)
+  const [reviewTab, setReviewTab] = useState('all')
+  const [setupError, setSetupError] = useState(null)
+
+  const answersRef = useRef({})
+  const questionsRef = useRef([])
+  const finishRef = useRef(() => {})
+  const submittedRef = useRef(false)
+  const startedAtRef = useRef(0)
+
+  const subjectIds = activeSubjects.map((subject) => subject.id)
+
+  const fullCoverage = useMemo(
+    () => examCoverage(UTME_FULL_MOCK, subjectIds, QUESTION_BANK),
+    [subjectIds],
+  )
+
+  const singlePool = useMemo(
+    () => filterQuestions(QUESTION_BANK, { subjectIds: [singleSubjectId] }),
+    [singleSubjectId],
+  )
+
   useEffect(() => {
-    if (examPhase === 'active') {
-      timerRef.current = setInterval(() => {
-        setTimeRemaining((prev) => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current)
-            handleSubmitExam(true) // Auto submit on timeout
-            return 0
-          }
-          return prev - 1
-        })
-      }, 1000)
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current)
-    }
-  }, [examPhase])
+    answersRef.current = answers
+  }, [answers])
+  useEffect(() => {
+    questionsRef.current = questions
+  }, [questions])
 
-  // Submit and grade exam
-  const handleSubmitExam = (autoTimeout = false) => {
-    if (timerRef.current) clearInterval(timerRef.current)
-    setShowSubmitModal(false)
+  const finishExam = (autoTimeout = false) => {
+    if (submittedRef.current) return
+    if (!questionsRef.current.length) return
+    submittedRef.current = true
+    setShowSubmit(false)
 
-    let totalCorrect = 0
-    let totalIncorrect = 0
-    let totalUnanswered = 0
+    const finalAnswers = answersRef.current
+    let correct = 0
+    let incorrect = 0
+    let unanswered = 0
+    const bySubject = {}
 
-    const subjectBreakdown = {}
-    activeSubjects.forEach((s) => {
-      subjectBreakdown[s.id] = { total: 0, correct: 0, score: 0 }
-    })
-
-    questions.forEach((q) => {
-      const sId = q.subjectId
-      if (!subjectBreakdown[sId]) {
-        subjectBreakdown[sId] = { total: 0, correct: 0, score: 0 }
-      }
-      subjectBreakdown[sId].total += 1
-
-      const studentAns = answers[q.id]
-      if (!studentAns) {
-        totalUnanswered += 1
-      } else if (studentAns === q.correctOption) {
-        totalCorrect += 1
-        subjectBreakdown[sId].correct += 1
+    for (const question of questionsRef.current) {
+      const subject = question.subjectId
+      if (!bySubject[subject]) bySubject[subject] = { total: 0, correct: 0, score: 0 }
+      bySubject[subject].total += 1
+      const choice = finalAnswers[question.id]
+      if (!choice) {
+        unanswered += 1
+      } else if (choice === question.correctOption) {
+        correct += 1
+        bySubject[subject].correct += 1
       } else {
-        totalIncorrect += 1
+        incorrect += 1
       }
-    })
+    }
 
-    // Compute scaled scores (out of 100 for each subject, total 400 for 4 subjects)
-    let totalScaledScore = 0
-    Object.values(subjectBreakdown).forEach((sb) => {
-      if (sb.total > 0) {
-        sb.score = Math.round((sb.correct / sb.total) * 100)
-        totalScaledScore += sb.score
-      }
-    })
+    let totalScore = 0
+    for (const entry of Object.values(bySubject)) {
+      entry.score = entry.total ? Math.round((entry.correct / entry.total) * 100) : 0
+      totalScore += entry.score
+    }
 
-    const finalResult = {
+    const final = {
       id: `mock-${Date.now()}`,
-      examMode,
-      totalQuestions: questions.length,
-      totalCorrect,
-      totalIncorrect,
-      totalUnanswered,
-      totalScore: totalScaledScore,
-      maxScore: examMode === 'full' ? 400 : 100,
-      subjectBreakdown,
-      timeSpentSeconds: durationMinutes * 60 - timeRemaining,
+      examMode: mode,
+      totalQuestions: questionsRef.current.length,
+      totalCorrect: correct,
+      totalIncorrect: incorrect,
+      totalUnanswered: unanswered,
+      totalScore: mode === 'full' ? totalScore : bySubject[singleSubjectId]?.score || 0,
+      maxScore: mode === 'full' ? 400 : 100,
+      subjectBreakdown: bySubject,
+      timeSpentSeconds: Math.max(
+        0,
+        Math.round((Date.now() - startedAtRef.current) / 1000),
+      ),
       autoTimeout,
       submittedAt: new Date().toISOString(),
     }
 
-    setExamResult(finalResult)
-    recordMockExam(finalResult)
-    setExamPhase('results')
+    setResult(final)
+    recordMockExam(final)
+    recordAttempts(
+      questionsRef.current.map((question) => {
+        const choice = finalAnswers[question.id]
+        return {
+          id: `cbt-${final.id}-${question.id}`,
+          topicId: question.topicId,
+          subjectId: question.subjectId,
+          questionId: question.id,
+          selectedOption: choice || null,
+          correctOption: question.correctOption,
+          correct: choice === question.correctOption,
+          source: question.sourceType === 'official_past_question' ? 'cbt_official' : 'cbt_practice',
+          answeredAt: Date.now(),
+        }
+      }),
+    )
+    setPhase('results')
   }
+  finishRef.current = finishExam
 
-  // Current question data
-  const currentQuestion = questions[currentIndex]
-  const currentSubjectObj = currentQuestion ? SUBJECT_MAP[currentQuestion.subjectId] : null
+  useEffect(() => {
+    if (phase !== 'active') return undefined
+    const deadline = Date.now() + durationSeconds * 1000
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.round((deadline - Date.now()) / 1000))
+      setTimeLeft(remaining)
+      if (remaining <= 0) {
+        clearInterval(timer)
+        finishRef.current(true)
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [phase, durationSeconds])
 
-  // Format time remaining mm:ss or hh:mm:ss
-  const formatTime = (secs) => {
-    const h = Math.floor(secs / 3600)
-    const m = Math.floor((secs % 3600) / 60)
-    const s = secs % 60
-    if (h > 0) {
-      return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`
+  const startExam = () => {
+    setSetupError(null)
+    const selected = []
+
+    if (mode === 'full') {
+      if (fullCoverage.shortfall > 0) {
+        setSetupError(
+          `The verified question bank is short by ${fullCoverage.shortfall} question${
+            fullCoverage.shortfall === 1 ? '' : 's'
+          }. A full mock cannot be assembled without inventing questions.`,
+        )
+        return
+      }
+      for (const subject of activeSubjects) {
+        const pool = filterQuestions(QUESTION_BANK, {
+          subjectIds: [subject.id],
+          verifiedOnly: true,
+        })
+        selected.push(...shuffle(pool).slice(0, quotaForSubject(UTME_FULL_MOCK, subject.id)))
+      }
+    } else {
+      if (!singlePool.length) {
+        setSetupError('No questions exist for this subject yet. Try another subject.')
+        return
+      }
+      selected.push(...shuffle(singlePool).slice(0, Math.min(DRILL_QUESTION_COUNTS[drillMinutes], singlePool.length)))
     }
-    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`
+
+    const ordered =
+      mode === 'full'
+        ? selected
+        : selected.sort((a, b) => a.subjectId.localeCompare(b.subjectId))
+
+    const seconds = mode === 'full' ? UTME_FULL_MOCK.durationMinutes * 60 : drillMinutes * 60
+    setQuestions(ordered)
+    questionsRef.current = ordered
+    setAnswers({})
+    answersRef.current = {}
+    setFlagged({})
+    setIndex(0)
+    setResult(null)
+    setReviewTab('all')
+    setDurationSeconds(seconds)
+    setTimeLeft(seconds)
+    submittedRef.current = false
+    startedAtRef.current = Date.now()
+    setPhase('active')
   }
 
-  // Answer selection
-  const selectOption = (opt) => {
-    if (!currentQuestion) return
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: opt,
-    }))
+  const chooseAnswer = (letter) => {
+    const question = questions[index]
+    if (!question) return
+    setAnswers((previous) => ({ ...previous, [question.id]: letter }))
   }
 
-  const toggleFlag = () => {
-    if (!currentQuestion) return
-    setFlagged((prev) => ({
-      ...prev,
-      [currentQuestion.id]: !prev[currentQuestion.id],
-    }))
+  const resetSetup = () => {
+    setPhase('setup')
+    setQuestions([])
+    setAnswers({})
+    answersRef.current = {}
+    setResult(null)
+    setShowSubmit(false)
+    submittedRef.current = false
   }
+
+  const currentQuestion = questions[index]
+  const currentSubject = currentQuestion ? SUBJECT_MAP[currentQuestion.subjectId] : null
+  const answeredCount = Object.keys(answers).length
+  const currentAnswer = currentQuestion ? answers[currentQuestion.id] : null
 
   return (
     <div className="screen">
-      {/* ── PHASE 1: SETUP SCREEN ──────────────────────────────── */}
-      {examPhase === 'setup' && (
-        <div className="max-w-2xl mx-auto space-y-6">
-          <div className="text-center space-y-2">
-            <div className="eyebrow border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
-              <IconMonitor className="w-3.5 h-3.5" />
-              Realistic UTME CBT Simulation
+      {phase === 'setup' && (
+        <div className="mx-auto max-w-2xl space-y-5">
+          <div>
+            <div className="eyebrow mb-2 border-[#a7c4b4]/20 bg-[#a7c4b4]/10 text-[#b6d1c2]">
+              <IconMonitor className="h-3.5 w-3.5" />
+              Practice · CBT
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-100 sm:text-3xl">
-              Computer-Based Testing Engine
+            <h1 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
+              Sit a timed paper
             </h1>
-            <p className="text-xs text-slate-400">
-              Simulate actual JAMB UTME examination conditions with official 4-subject navigation.
+            <p className="mt-1 text-sm leading-relaxed text-slate-400">
+              Full mocks use verified official questions only. Subject drills use the practice bank
+              and are labelled honestly.
             </p>
           </div>
 
-          <div className="p-6 rounded-2xl border border-white/[0.07] bg-white/[0.03] space-y-6">
-            {/* Exam Mode Choice */}
+          <section className="space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                Choose Simulation Format
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setExamMode('full')}
-                  className={`p-4 rounded-xl border text-left transition ${
-                    examMode === 'full'
-                      ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
-                      : 'border-white/[0.07] bg-[#0e1319] hover:border-white/[0.1]'
-                  }`}
-                >
-                  <h4 className="text-xs font-bold text-slate-200">Full 4-Subject UTME Mock</h4>
-                  <p className="text-xs text-slate-400 mt-1">
-                    All 4 active subjects (English + 3 choices) simulated in one sitting.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setExamMode('single')}
-                  className={`p-4 rounded-xl border text-left transition ${
-                    examMode === 'single'
-                      ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 ring-1 ring-[#a7c4b4]/25'
-                      : 'border-white/[0.07] bg-[#0e1319] hover:border-white/[0.1]'
-                  }`}
-                >
-                  <h4 className="text-xs font-bold text-slate-200">Single Subject Drill</h4>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Focused intensive testing on one specific subject.
-                  </p>
-                </button>
-              </div>
-            </div>
-
-            {/* If Single Subject, pick which subject */}
-            {examMode === 'single' && (
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Select Subject to Test
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {activeSubjects.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSelectedSingleSubject(s.id)}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
-                        selectedSingleSubject === s.id
-                          ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-[#cfe3d8]'
-                          : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {s.short}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Exam Duration */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                Examination Timer Duration
-              </label>
-              <div className="grid grid-cols-3 gap-2.5">
+              <p className="section-label mb-2">Format</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
-                  { label: '30 mins (Sprint)', val: 30 },
-                  { label: '60 mins (Standard)', val: 60 },
-                  { label: '120 mins (Full UTME)', val: 120 },
-                ].map((dur) => (
+                  {
+                    id: 'full',
+                    title: 'Full UTME mock',
+                    detail: 'English 60 + three electives at 40 each. Verified questions only.',
+                  },
+                  {
+                    id: 'single',
+                    title: 'Single subject drill',
+                    detail: 'Focused timed practice from the available question bank.',
+                  },
+                ].map((option) => (
                   <button
-                    key={dur.val}
+                    key={option.id}
                     type="button"
-                    onClick={() => setDurationMinutes(dur.val)}
-                    className={`p-3 rounded-xl border text-center text-xs font-bold transition ${
-                      durationMinutes === dur.val
-                        ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-emerald-300'
-                        : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
+                    onClick={() => setMode(option.id)}
+                    className={`rounded-xl border p-3.5 text-left transition ${
+                      mode === option.id
+                        ? 'border-[#a7c4b4]/35 bg-[#a7c4b4]/[0.07]'
+                        : 'border-white/[0.07] bg-[#0e1319] hover:border-white/15'
                     }`}
                   >
-                    {dur.label}
+                    <p className="text-sm font-medium text-slate-200">{option.title}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{option.detail}</p>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* UTME Instructions */}
-            <div className="p-4 rounded-xl bg-[#0e1319] border border-white/[0.07] space-y-2 text-xs text-slate-400">
-              <h4 className="font-bold text-slate-300">UTME CBT System Rules:</h4>
-              <ul className="space-y-1 list-disc list-inside text-xs leading-relaxed">
-                <li>Use options A, B, C, D to answer questions.</li>
-                <li>You can flag difficult questions to review before submitting.</li>
-                <li>The exam will automatically submit when the countdown expires.</li>
-                <li>Ensure a steady mobile connection or use offline mode.</li>
+            {mode === 'full' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="section-label">Verified coverage</p>
+                  <span
+                    className={`text-xs font-medium ${
+                      fullCoverage.shortfall ? 'text-amber-200' : 'text-emerald-200'
+                    }`}
+                  >
+                    {fullCoverage.available}/{fullCoverage.required} available
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {fullCoverage.rows.map((row) => {
+                    const subject = SUBJECT_MAP[row.subjectId]
+                    const isShort = row.shortfall > 0
+                    return (
+                      <div
+                        key={row.subjectId}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0e1319]/60 px-3 py-2"
+                      >
+                        <span className="flex items-center gap-2 text-xs text-slate-300">
+                          <span className={`h-1.5 w-1.5 rounded-full ${subject?.dot || 'bg-slate-500'}`} />
+                          {subject?.name || row.subjectId}
+                        </span>
+                        <span className={`text-xs ${isShort ? 'text-amber-200' : 'text-slate-500'}`}>
+                          {row.available}/{row.required}
+                          {isShort ? ` · ${row.shortfall} short` : ''}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {fullCoverage.shortfall > 0 && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5">
+                    <IconAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200/80" />
+                    <p className="text-xs leading-relaxed text-amber-100/80">
+                      A full mock needs {fullCoverage.required} verified questions. This build has{' '}
+                      {fullCoverage.available}. Use a subject drill or practice until more official
+                      questions are added. No placeholder questions will be generated.
+                    </p>
+                  </div>
+                )}
+                {onOpenPractice && (
+                  <button type="button" onClick={onOpenPractice} className="btn-secondary text-xs">
+                    Go to practice
+                  </button>
+                )}
+              </div>
+            )}
+
+            {mode === 'single' && (
+              <div className="space-y-4">
+                <div>
+                  <p className="section-label mb-2">Subject</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeSubjects.map((subject) => (
+                      <button
+                        key={subject.id}
+                        type="button"
+                        onClick={() => setSingleSubjectId(subject.id)}
+                        className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          singleSubjectId === subject.id
+                            ? 'border-[#a7c4b4]/35 bg-[#a7c4b4]/10 text-[#d7e8de]'
+                            : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {subject.short}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    {singlePool.length} questions available ·{' '}
+                    {singlePool.filter((question) => question.sourceType === 'official_past_question').length}{' '}
+                    official
+                  </p>
+                </div>
+
+                <div>
+                  <p className="section-label mb-2">Duration</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {DRILL_DURATIONS.map((minutes) => (
+                      <button
+                        key={minutes}
+                        type="button"
+                        onClick={() => setDrillMinutes(minutes)}
+                        className={`rounded-xl border px-3 py-2.5 text-xs font-medium transition ${
+                          drillMinutes === minutes
+                            ? 'border-[#a7c4b4]/35 bg-[#a7c4b4]/10 text-[#d7e8de]'
+                            : 'border-white/[0.07] bg-[#0e1319] text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {minutes} min
+                        <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                          {DRILL_QUESTION_COUNTS[minutes]} questions
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {setupError && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2.5 text-xs text-rose-200">
+                <IconAlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {setupError}
+              </div>
+            )}
+
+            <div className="rounded-xl border border-white/[0.06] bg-[#0e1319]/60 p-3.5 text-xs leading-relaxed text-slate-500">
+              <p className="font-medium text-slate-300">Before you start</p>
+              <ul className="mt-1.5 space-y-1">
+                <li>• The paper submits automatically when the timer reaches zero.</li>
+                <li>• You can flag questions and return to them.</li>
+                <li>• Every answer is recorded to your topic mastery after submission.</li>
               </ul>
             </div>
 
             <button
               type="button"
-              onClick={handleStartExam}
-              className="w-full py-3.5 rounded-xl text-sm font-semibold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] transition flex items-center justify-center gap-2"
+              onClick={startExam}
+              disabled={mode === 'full' && fullCoverage.shortfall > 0}
+              className="btn-primary w-full disabled:cursor-not-allowed"
             >
-              <IconMonitor className="w-5 h-5" />
-              <span>Launch Computer-Based Test</span>
+              <IconMonitor className="h-4 w-4" />
+              Start {mode === 'full' ? 'full mock' : 'drill'}
             </button>
-          </div>
+          </section>
         </div>
       )}
 
-      {/* ── PHASE 2: LIVE ACTIVE CBT EXAMINATION ─────────────────── */}
-      {examPhase === 'active' && currentQuestion && (
+      {phase === 'active' && currentQuestion && (
         <div className="space-y-4">
-          {/* Top Live Bar: Subject Tabs, Timer & Submit */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-[#151b22] border border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
-            {/* Subject Selector Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              {activeSubjects.map((s) => {
-                const isCurrent = currentQuestion.subjectId === s.id
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      const firstIndexOfSubj = questions.findIndex((q) => q.subjectId === s.id)
-                      if (firstIndexOfSubj !== -1) setCurrentIndex(firstIndexOfSubj)
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                      isCurrent
-                        ? `${s.badge} border ${s.border}`
-                        : 'bg-[#0e1319] text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <span>{s.short}</span>
-                  </button>
-                )
-              })}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeSubjects.map((subject) => (
+                <button
+                  key={subject.id}
+                  type="button"
+                  onClick={() => {
+                    const target = questions.findIndex(
+                      (question) => question.subjectId === subject.id,
+                    )
+                    if (target !== -1) setIndex(target)
+                  }}
+                  className={`min-h-8 rounded-lg px-2.5 text-xs font-medium transition ${
+                    currentQuestion.subjectId === subject.id
+                      ? 'bg-white/[0.08] text-slate-100'
+                      : 'text-slate-500 hover:text-slate-300'
+                  }`}
+                >
+                  {subject.short}
+                </button>
+              ))}
             </div>
 
-            {/* Countdown Timer */}
-            <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-mono text-sm font-semibold border ${
-                timeRemaining < 300
-                  ? 'bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse'
-                  : 'bg-[#0e1319] border-white/[0.07] text-emerald-300/90'
-              }`}
-            >
-              <IconClock className="w-4 h-4" />
-              <span>{formatTime(timeRemaining)}</span>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-xs ${
+                  timeLeft < 300
+                    ? 'border-rose-400/30 bg-rose-400/10 text-rose-200'
+                    : 'border-white/[0.08] bg-[#0e1319] text-slate-300'
+                }`}
+              >
+                <IconClock className="h-3.5 w-3.5" />
+                {formatTime(timeLeft)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSubmit(true)}
+                className="min-h-8 rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 text-xs font-medium text-rose-200 transition hover:bg-rose-400/15"
+              >
+                Submit
+              </button>
             </div>
-
-            {/* End / Submit Button */}
-            <button
-              type="button"
-              onClick={() => setShowSubmitModal(true)}
-              className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-400/15 text-rose-200 border border-rose-400/30 hover:bg-rose-600 transition"
-            >
-              Submit Exam
-            </button>
           </div>
 
-          {/* Main Question & Palette Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            {/* Question Workspace (3 cols) */}
-            <div className="lg:col-span-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5 sm:p-6 space-y-6 flex flex-col justify-between min-h-[420px]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <section className="flex min-h-[360px] flex-col justify-between rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
               <div className="space-y-4">
-                {/* Question Meta */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/[0.06] text-slate-200">
-                      Question {currentIndex + 1} of {questions.length}
-                    </span>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${currentSubjectObj?.badge}`}>
-                      {currentSubjectObj?.name}
-                    </span>
-                  </div>
-
-                  <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                      currentQuestion.sourceType === 'official_past_question'
-                        ? 'bg-indigo-500/20 text-slate-300 border border-[#a7c4b4]/25'
-                        : 'bg-white/[0.06] text-slate-400'
-                    }`}
-                  >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500">
+                    Question {index + 1} of {questions.length}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {currentSubject?.name} ·{' '}
                     {currentQuestion.sourceType === 'official_past_question'
-                      ? `JAMB ${currentQuestion.examYear} Past Question`
-                      : 'AI High-Yield Drill'}
+                      ? `JAMB ${currentQuestion.examYear || ''} past question`
+                      : 'Practice bank'}
                   </span>
                 </div>
 
-                {/* Question Text */}
-                <h3 className="text-base sm:text-lg font-bold text-slate-100 leading-relaxed pt-2">
+                <p className="text-base font-medium leading-relaxed text-slate-100">
                   {currentQuestion.question}
-                </h3>
+                </p>
 
-                {/* 4 Options (A, B, C, D) */}
-                <div className="space-y-2.5 pt-2">
-                  {[
-                    { key: 'A', text: currentQuestion.optionA },
-                    { key: 'B', text: currentQuestion.optionB },
-                    { key: 'C', text: currentQuestion.optionC },
-                    { key: 'D', text: currentQuestion.optionD },
-                  ].map((opt) => {
-                    const isSelected = answers[currentQuestion.id] === opt.key
-
+                <div className="space-y-2">
+                  {OPTION_KEYS.map((letter) => {
+                    const isSelected = currentAnswer === letter
                     return (
                       <button
-                        key={opt.key}
+                        key={letter}
                         type="button"
-                        onClick={() => selectOption(opt.key)}
-                        className={`w-full p-3.5 sm:p-4 rounded-xl border text-left text-xs sm:text-sm font-medium transition flex items-center gap-3.5 ${
+                        onClick={() => chooseAnswer(letter)}
+                        className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
                           isSelected
-                            ? 'border-[#a7c4b4]/45 bg-[#a7c4b4]/10 text-emerald-200 ring-1 ring-[#a7c4b4]/30 font-bold'
-                            : 'border-white/[0.07] bg-[#0e1319] text-slate-300 hover:border-white/[0.1] hover:bg-[#151b22]'
+                            ? 'border-[#a7c4b4]/40 bg-[#a7c4b4]/10 text-slate-100'
+                            : 'border-white/[0.07] bg-[#0e1319]/70 text-slate-300 hover:border-white/15'
                         }`}
                       >
                         <span
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
                             isSelected
                               ? 'bg-[#a7c4b4] text-[#0f1a16]'
                               : 'bg-white/[0.06] text-slate-400'
                           }`}
                         >
-                          {opt.key}
+                          {letter}
                         </span>
-                        <span className="flex-1 leading-snug">{opt.text}</span>
+                        <span className="flex-1 leading-snug">
+                          {currentQuestion[`option${letter}`]}
+                        </span>
                       </button>
                     )
                   })}
                 </div>
               </div>
 
-              {/* Bottom Nav Controls */}
-              <div className="pt-4 border-t border-white/[0.07] flex items-center justify-between gap-2">
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3.5">
                 <button
                   type="button"
-                  disabled={currentIndex === 0}
-                  onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-white/[0.06] text-slate-300 hover:bg-white/[0.1] disabled:opacity-30 transition flex items-center gap-1.5"
+                  disabled={index === 0}
+                  onClick={() => setIndex((value) => Math.max(0, value - 1))}
+                  className="btn-secondary text-xs disabled:opacity-40"
                 >
-                  <IconChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
+                  <IconChevronLeft className="h-4 w-4" />
+                  Back
                 </button>
-
                 <button
                   type="button"
-                  onClick={toggleFlag}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                  onClick={() =>
+                    setFlagged((previous) => ({
+                      ...previous,
+                      [currentQuestion.id]: !previous[currentQuestion.id],
+                    }))
+                  }
+                  className={`min-h-8 rounded-lg px-2.5 text-xs font-medium transition ${
                     flagged[currentQuestion.id]
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                      : 'bg-[#0e1319] text-slate-400 border-white/[0.07] hover:text-slate-200'
+                      ? 'bg-amber-400/15 text-amber-200'
+                      : 'text-slate-500 hover:text-slate-300'
                   }`}
                 >
-                  {flagged[currentQuestion.id] ? '★ Flagged' : '☆ Mark for Review'}
+                  {flagged[currentQuestion.id] ? 'Flagged' : 'Flag'}
                 </button>
-
-                <button
-                  type="button"
-                  disabled={currentIndex === questions.length - 1}
-                  onClick={() => setCurrentIndex((prev) => Math.min(questions.length - 1, prev + 1))}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2] disabled:opacity-30 transition flex items-center gap-1.5"
-                >
-                  <span>Next</span>
-                  <IconChevronRight className="w-4 h-4" />
-                </button>
+                {index === questions.length - 1 ? (
+                  <button type="button" onClick={() => finishExam(false)} className="btn-primary text-xs">
+                    Finish
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIndex((value) => Math.min(questions.length - 1, value + 1))}
+                    className="btn-primary text-xs"
+                  >
+                    Next
+                    <IconChevronRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
-            </div>
+            </section>
 
-            {/* Question Number Palette (1 col) */}
-            <div className="lg:col-span-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 space-y-3">
+            <aside className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Question Palette
-                </h4>
+                <p className="text-xs font-medium text-slate-400">Question palette</p>
                 <span className="text-xs text-slate-500">
-                  {Object.keys(answers).length}/{questions.length} answered
+                  {answeredCount}/{questions.length}
                 </span>
               </div>
-
-              {/* Grid of question buttons */}
-              <div className="grid grid-cols-5 gap-1.5 max-h-[340px] overflow-y-auto pr-1">
-                {questions.map((q, idx) => {
-                  const isAnswered = Boolean(answers[q.id])
-                  const isFlag = Boolean(flagged[q.id])
-                  const isCurrent = idx === currentIndex
-
+              <div className="grid max-h-[360px] grid-cols-5 gap-1.5 overflow-y-auto pr-1">
+                {questions.map((question, position) => {
+                  const isAnswered = Boolean(answers[question.id])
+                  const isFlagged = Boolean(flagged[question.id])
                   return (
                     <button
-                      key={q.id}
+                      key={question.id}
                       type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`h-8 rounded-lg text-xs font-bold transition flex items-center justify-center ${
-                        isCurrent
-                          ? 'ring-2 ring-[#a7c4b4]/50 ring-offset-2 ring-offset-[#0e1319]'
-                          : ''
-                      } ${
-                        isFlag
-                          ? 'bg-amber-500 text-slate-950'
+                      onClick={() => setIndex(position)}
+                      className={`flex h-8 items-center justify-center rounded-lg text-xs font-medium transition ${
+                        isFlagged
+                          ? 'bg-amber-400/80 text-slate-950'
                           : isAnswered
-                          ? 'bg-[#a7c4b4] text-[#0f1a16]'
-                          : 'bg-[#0e1319] text-slate-400 hover:bg-white/[0.06]'
-                      }`}
+                          ? 'bg-[#a7c4b4]/80 text-[#0f1a16]'
+                          : 'bg-[#0e1319] text-slate-500 hover:bg-white/[0.06]'
+                      } ${position === index ? 'ring-2 ring-[#a7c4b4]/60 ring-offset-2 ring-offset-[#0e1319]' : ''}`}
                     >
-                      {idx + 1}
+                      {position + 1}
                     </button>
                   )
                 })}
               </div>
-
-              {/* Legend */}
-              <div className="grid grid-cols-2 gap-1 text-xs text-slate-400 pt-2 border-t border-white/[0.07]">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded bg-emerald-600" />
-                  <span>Answered</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded bg-amber-500" />
-                  <span>Flagged</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded bg-[#0e1319] border border-white/[0.1]" />
-                  <span>Unanswered</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded border border-emerald-400" />
-                  <span>Current</span>
-                </div>
+              <div className="grid grid-cols-2 gap-1 border-t border-white/[0.06] pt-2.5 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded bg-[#a7c4b4]/80" /> Answered
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded bg-amber-400/80" /> Flagged
+                </span>
               </div>
-            </div>
+            </aside>
           </div>
 
-          {/* Submission Confirmation Modal */}
-          {showSubmitModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
-              <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#151b22] p-6 space-y-4">
-                <h3 className="text-base font-bold text-slate-100">Submit Your CBT Examination?</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  You have answered{' '}
-                  <span className="text-emerald-300/90 font-bold">{Object.keys(answers).length}</span> of{' '}
-                  <span className="font-bold">{questions.length}</span> questions.
-                  {questions.length - Object.keys(answers).length > 0 && (
-                    <span className="block text-amber-300/90 font-semibold mt-1">
-                      ⚠️ You still have {questions.length - Object.keys(answers).length} unanswered questions.
-                    </span>
-                  )}
+          {showSubmit && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#151b22] p-5">
+                <h3 className="text-sm font-semibold text-slate-100">Submit this paper?</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                  You have answered {answeredCount} of {questions.length} questions.
+                  {questions.length - answeredCount > 0
+                    ? ` ${questions.length - answeredCount} will be marked unanswered.`
+                    : ''}
                 </p>
-
-                <div className="flex justify-end gap-2 pt-3 border-t border-white/[0.07]">
+                <div className="mt-4 flex justify-end gap-2 border-t border-white/[0.07] pt-4">
                   <button
                     type="button"
-                    onClick={() => setShowSubmitModal(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] text-slate-300 hover:text-slate-100"
+                    onClick={() => setShowSubmit(false)}
+                    className="btn-secondary text-xs"
                   >
-                    Return to Test
+                    Keep working
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleSubmitExam(false)}
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#a7c4b4] text-[#0f1a16] hover:bg-[#b6d1c2]"
+                    onClick={() => finishExam(false)}
+                    className="btn-primary text-xs"
                   >
-                    Confirm Submission
+                    Submit paper
                   </button>
                 </div>
               </div>
@@ -549,153 +637,138 @@ export default function CBTMockExam({ onNavigateToPlanner, onNavigateToLearning 
         </div>
       )}
 
-      {/* ── PHASE 3: RESULTS & DIAGNOSTIC REVIEW DASHBOARD ───────── */}
-      {examPhase === 'results' && examResult && (
-        <div className="space-y-6">
-          {/* Top Score Banner */}
-          <div className="space-y-4 rounded-3xl border border-white/[0.07] bg-white/[0.025] p-6 sm:p-8">
+      {phase === 'results' && result && (
+        <div className="space-y-5">
+          <section className="rounded-3xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <span className="text-xs font-medium uppercase tracking-[0.12em] text-[#b6d1c2]">
-                  Examination Result
-                </span>
-                <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100 sm:text-3xl">
-                  CBT Performance Report
+                <p className="section-label">Paper complete</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
+                  {result.examMode === 'full' ? 'Full UTME mock' : 'Subject drill'}
                 </h2>
-                <p className="text-xs text-slate-400">
-                  Completed in {Math.round(examResult.timeSpentSeconds / 60)} minutes ·{' '}
-                  {examResult.autoTimeout ? 'Time Expired' : 'Submitted Manually'}
+                <p className="mt-1 text-sm text-slate-400">
+                  {result.totalCorrect} correct · {result.totalIncorrect} incorrect ·{' '}
+                  {result.totalUnanswered} unanswered
+                  {result.autoTimeout ? ' · time expired' : ''}
                 </p>
               </div>
-
-              {/* Total Score Meter */}
-              <div className="p-4 rounded-2xl bg-[#0e1319] border border-white/[0.07] text-center shrink-0">
-                <span className="text-xs font-bold text-slate-400 block">Total UTME Score</span>
-                <span className="text-3xl font-semibold text-emerald-300/90">
-                  {examResult.totalScore}{' '}
-                  <span className="text-sm font-medium text-slate-500">/ {examResult.maxScore}</span>
-                </span>
+              <div className="text-left sm:text-right">
+                <p className="text-3xl font-semibold text-slate-100">
+                  {result.totalScore}
+                  <span className="text-base font-normal text-slate-500"> / {result.maxScore}</span>
+                </p>
+                <p className="text-xs text-slate-500">
+                  {Math.round((result.timeSpentSeconds || 0) / 60)} minutes used
+                </p>
               </div>
             </div>
+          </section>
 
-            {/* Quick Metrics (Correct, Incorrect, Unanswered) */}
-            <div className="grid grid-cols-3 gap-3 pt-2">
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-[#a7c4b4]/25 text-center">
-                <span className="block text-xl font-semibold text-emerald-300/90">{examResult.totalCorrect}</span>
-                <span className="text-xs text-slate-400">Correct Answers</span>
-              </div>
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center">
-                <span className="block text-xl font-semibold text-rose-300/90">{examResult.totalIncorrect}</span>
-                <span className="text-xs text-slate-400">Incorrect Answers</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/[0.06] text-center">
-                <span className="block text-xl font-semibold text-slate-300">{examResult.totalUnanswered}</span>
-                <span className="text-xs text-slate-400">Unanswered</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Subject Breakdown Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {Object.entries(examResult.subjectBreakdown).map(([sId, sb]) => {
-              const subj = SUBJECT_MAP[sId]
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {Object.entries(result.subjectBreakdown).map(([subjectId, breakdown]) => {
+              const subject = SUBJECT_MAP[subjectId]
               return (
-                <div key={sId} className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] space-y-1">
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded ${subj?.badge}`}>
-                    {subj?.short || sId}
-                  </span>
-                  <div className="text-xl font-semibold text-slate-100 pt-1">
-                    {sb.score} <span className="text-xs font-normal text-slate-500">/ 100</span>
-                  </div>
-                  <span className="text-xs text-slate-400 block">
-                    {sb.correct} of {sb.total} correct
-                  </span>
+                <div
+                  key={subjectId}
+                  className="rounded-2xl border border-white/[0.07] bg-white/[0.022] p-3.5"
+                >
+                  <p className="text-xs text-slate-500">{subject?.short || subjectId}</p>
+                  <p className="mt-1 text-xl font-semibold text-slate-100">
+                    {breakdown.score}
+                    <span className="text-xs font-normal text-slate-500"> /100</span>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {breakdown.correct}/{breakdown.total} correct
+                  </p>
                 </div>
               )
             })}
           </div>
 
-          {/* Question by Question Review */}
-          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h3 className="text-sm font-bold text-slate-100">Detailed Question Solutions & Answers</h3>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReviewTab('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                    reviewTab === 'all' ? 'bg-white/[0.06] text-slate-100' : 'text-slate-400'
-                  }`}
-                >
-                  All Questions ({questions.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReviewTab('incorrect')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                    reviewTab === 'incorrect' ? 'bg-rose-500/20 text-rose-300' : 'text-slate-400'
-                  }`}
-                >
-                  Incorrect Only ({examResult.totalIncorrect})
-                </button>
+          <section className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-100">Review</h3>
+              <div className="flex gap-1">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'incorrect', label: 'Incorrect' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setReviewTab(item.id)}
+                    className={`min-h-8 rounded-lg px-2.5 text-xs font-medium transition ${
+                      reviewTab === item.id
+                        ? 'bg-white/[0.08] text-slate-100'
+                        : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-2">
               {questions
-                .filter((q) => {
-                  if (reviewTab === 'incorrect') {
-                    return answers[q.id] !== q.correctOption
-                  }
-                  return true
-                })
-                .map((q, idx) => {
-                  const userAns = answers[q.id]
-                  const isCorrect = userAns === q.correctOption
-
+                .filter((question) =>
+                  reviewTab === 'incorrect'
+                    ? answers[question.id] !== question.correctOption
+                    : true,
+                )
+                .map((question, position) => {
+                  const choice = answers[question.id]
+                  const isCorrect = choice === question.correctOption
                   return (
                     <div
-                      key={q.id}
-                      className={`p-4 rounded-xl border space-y-2.5 ${
+                      key={question.id}
+                      className={`rounded-xl border p-3.5 ${
                         isCorrect
-                          ? 'border-[#a7c4b4]/25 bg-emerald-500/5'
-                          : 'border-rose-500/30 bg-rose-500/5'
+                          ? 'border-emerald-400/20 bg-emerald-400/[0.04]'
+                          : 'border-rose-400/20 bg-rose-400/[0.04]'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-300">Question #{idx + 1}</span>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-200">
+                          {position + 1}. {question.question}
+                        </p>
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded ${
-                            isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                          className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${
+                            isCorrect
+                              ? 'bg-emerald-400/15 text-emerald-200'
+                              : 'bg-rose-400/15 text-rose-200'
                           }`}
                         >
-                          {isCorrect ? 'Correct ✓' : userAns ? `Your Choice: ${userAns} (Wrong)` : 'Unanswered'}
+                          {isCorrect ? 'Correct' : choice ? `Chose ${choice}` : 'Unanswered'}
                         </span>
                       </div>
-
-                      <p className="text-xs font-bold text-slate-200">{q.question}</p>
-
-                      <div className="p-3 rounded-xl bg-[#0e1319] border border-white/[0.07] text-xs space-y-1">
-                        <p className="font-bold text-emerald-300/90">
-                          Correct Option: {q.correctOption}
-                        </p>
-                        <p className="text-slate-300 leading-relaxed">{q.explanation}</p>
-                      </div>
+                      <p className="mt-2 text-xs text-slate-400">
+                        Correct option: <span className="font-semibold text-slate-200">{question.correctOption}</span>
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">
+                        {question.explanation}
+                      </p>
                     </div>
                   )
                 })}
             </div>
-          </div>
+          </section>
 
-          {/* Retake Button */}
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setExamPhase('setup')}
-              className="px-6 py-3 rounded-xl text-xs font-bold bg-white/[0.06] text-slate-200 hover:bg-white/[0.1] transition"
-            >
-              Take Another Practice Simulation
+          <div className="flex flex-col justify-center gap-2 sm:flex-row">
+            <button type="button" onClick={resetSetup} className="btn-primary">
+              Take another paper
             </button>
+            {onOpenPractice && (
+              <button type="button" onClick={onOpenPractice} className="btn-secondary">
+                <IconTarget className="h-4 w-4" />
+                Practise weak topics
+              </button>
+            )}
+            {onNavigateToPlanner && (
+              <button type="button" onClick={onNavigateToPlanner} className="btn-secondary">
+                Update plan
+              </button>
+            )}
           </div>
         </div>
       )}

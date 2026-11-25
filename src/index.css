@@ -2,13 +2,15 @@
 
 :root {
   color-scheme: dark;
-  --app-bg: #0e1319;
-  --app-surface: #151b22;
-  --app-border: rgba(148, 163, 184, 0.12);
-  --app-text: #e4e9ee;
+  --app-bg: #0d1217;
+  --app-surface: #141a20;
+  --app-surface-raised: #192027;
+  --app-border: rgba(148, 163, 184, 0.11);
+  --app-text: #e6ebef;
   --app-muted: #9aa7b4;
   --app-sage: #a7c4b4;
   --app-sage-strong: #8fb3a1;
+  --app-sage-soft: rgba(167, 196, 180, 0.1);
 }
 
 html,
@@ -25,13 +27,13 @@ html {
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 700px at 50% -20%, rgba(148, 163, 184, 0.055), transparent 60%),
+    radial-gradient(1100px 620px at 50% -22%, rgba(148, 163, 184, 0.045), transparent 62%),
     var(--app-bg);
   background-attachment: fixed;
   color: var(--app-text);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

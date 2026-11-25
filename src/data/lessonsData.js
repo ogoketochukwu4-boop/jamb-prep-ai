@@ -821,69 +821,27 @@ export function getLessonForTopic(topic) {
     return TOPIC_LESSONS[topic.id]
   }
 
+  // No curated lesson exists for this topic. Return the real syllabus outline
+  // instead of inventing definitions, examples, or answers.
   return {
     topicId: topic.id,
     title: topic.title,
     subjectId: topic.subjectId,
-    introduction: `This structured curriculum module provides syllabus-aligned coverage of ${topic.title} in the JAMB UTME curriculum.`,
-    keyDefinitions: [
-      {
-        term: `${topic.title} Principle`,
-        definition: topic.scope,
-      },
-      {
-        term: 'UTME Syllabus Objective',
-        definition: 'Candidates are required to master both theoretical principles and calculation problems in this unit.',
-      },
-    ],
-    formulasOrRules: [
-      'Review official syllabus learning objectives for this unit',
-      'Solve at least 25 representative past questions under timed conditions',
-      'Identify and eliminate common question traps and edge cases',
-    ],
-    workedExamples: [
-      {
-        question: `Representative UTME Question on ${topic.title}: Which of the following is correct?`,
-        options: [
-          'A) Statement follows empirical syllabus rules',
-          'B) It depends on boundary physical/chemical conditions',
-          'C) Direct relationship holds under standard theoretical assumptions',
-          'D) Empirical observations verify the fundamental relationship',
-        ],
-        correctAnswer: 'C',
-        stepByStepSolution:
-          'Step 1: Relate the question stem directly to the syllabus learning objectives.\nStep 2: Eliminate incorrect distractors that distort standard textbook definitions.\nStep 3: Option C correctly states the fundamental principle.',
-      },
-    ],
-    commonMistakes: [
-      'Relying on rote memorization without understanding underlying mechanisms.',
-      'Misreading question negations like "EXCEPT", "NOT", or "INCORRECT".',
-    ],
-    knowledgeCheck: [
-      {
-        question: `To prove true mastery of ${topic.title}, a candidate should:`,
-        options: [
-          'A) Skim through the text without practicing questions',
-          'B) Solve real past UTME questions and achieve at least 80% accuracy',
-          'C) Skip the foundational prerequisites',
-          'D) Memorize past questions without understanding the reasoning',
-        ],
-        correct: 'B',
-        explanation: 'Testing and active retrieval prove mastery; reading alone only creates an illusion of competence.',
-      },
-    ],
+    isPlaceholder: true,
+    introduction: `A curated lesson for ${topic.title} has not been written yet. The official syllabus outline and objectives below are real; use them to guide your reading, or generate an AI-assisted lesson when signed in.`,
+    scope: topic.scope,
+    objectives: topic.objectives || [],
+    keyDefinitions: [],
+    formulasOrRules: [],
+    workedExamples: [],
+    commonMistakes: [],
+    knowledgeCheck: [],
     resources: [
       {
-        title: `JAMB IBASS Syllabus Guide — ${topic.title}`,
+        title: 'JAMB IBASS official syllabus',
         url: 'https://ibass.jamb.gov.ng',
         type: 'official',
         source: 'JAMB Official Portal',
-      },
-      {
-        title: 'Khan Academy Open Library',
-        url: 'https://www.khanacademy.org',
-        type: 'interactive',
-        source: 'Khan Academy',
       },
     ],
   }

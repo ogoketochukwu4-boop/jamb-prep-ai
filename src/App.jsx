@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { StoreProvider, useStore } from './state/useStore.jsx'
 import Header from './components/Header.jsx'
 import Navigation from './components/Navigation.jsx'
@@ -6,13 +6,26 @@ import SettingsModal from './components/SettingsModal.jsx'
 import AccountModal from './components/AccountModal.jsx'
 import OnboardingModal from './screens/OnboardingModal.jsx'
 import SubjectSelectorModal from './screens/SubjectSelectorModal.jsx'
-import Dashboard from './screens/Dashboard.jsx'
-import SyllabusAssessment from './screens/SyllabusAssessment.jsx'
-import AIDiagnostic from './screens/AIDiagnostic.jsx'
-import StudyPlanner from './screens/StudyPlanner.jsx'
-import TopicLearningCentre from './screens/TopicLearningCentre.jsx'
-import CBTMockExam from './screens/CBTMockExam.jsx'
-import AnalyticsDashboard from './screens/AnalyticsDashboard.jsx'
+
+const Dashboard = lazy(() => import('./screens/Dashboard.jsx'))
+const SyllabusAssessment = lazy(() => import('./screens/SyllabusAssessment.jsx'))
+const TopicLearningCentre = lazy(() => import('./screens/TopicLearningCentre.jsx'))
+const PracticeHub = lazy(() => import('./screens/PracticeHub.jsx'))
+const CBTMockExam = lazy(() => import('./screens/CBTMockExam.jsx'))
+const StudyPlanner = lazy(() => import('./screens/StudyPlanner.jsx'))
+const AnalyticsDashboard = lazy(() => import('./screens/AnalyticsDashboard.jsx'))
+const AIDiagnostic = lazy(() => import('./screens/AIDiagnostic.jsx'))
+
+function ScreenFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <div className="flex items-center gap-2.5 text-sm text-slate-500">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
+        Opening…
+      </div>
+    </div>
+  )
+}
 
 function Shell() {
   const {
@@ -32,8 +45,6 @@ function Shell() {
     cloudStatus,
     cloudError,
     lastSyncedAt,
-    signIn,
-    signUp,
     signInWithGoogle,
     signOut,
     syncNow,
@@ -45,13 +56,14 @@ function Shell() {
   const [subjectSelectorOpen, setSubjectSelectorOpen] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [selectedLessonTopicId, setSelectedLessonTopicId] = useState(null)
+  const [practiceTopicId, setPracticeTopicId] = useState(null)
 
   if (!ready) {
     return (
       <div className="flex min-h-dvh items-center justify-center px-6">
         <div className="flex items-center gap-3 text-sm text-slate-400">
           <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-700 border-t-[#a7c4b4]" />
-          Loading your personal JAMB preparation engine…
+          Loading your JAMB preparation…
         </div>
       </div>
     )
@@ -61,19 +73,28 @@ function Shell() {
     return (
       <div className="mx-auto mt-24 max-w-md px-5">
         <div className="space-y-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5">
-          <p className="text-sm font-bold text-rose-300">Local Storage Initialization Error</p>
+          <p className="text-sm font-semibold text-rose-300">Local storage is unavailable</p>
           <p className="text-sm text-slate-400">{String(error.message || error)}</p>
           <p className="text-sm text-slate-500">
-            Please use a normal (non-incognito) browser window or allow local storage.
+            Use a normal browser window and allow local storage, then reload.
           </p>
         </div>
       </div>
     )
   }
 
+  const openLesson = (topicId) => {
+    setSelectedLessonTopicId(topicId)
+    setCurrentView('learning')
+  }
+
+  const openPractice = (topicId = null) => {
+    setPracticeTopicId(topicId)
+    setCurrentView('practice')
+  }
+
   return (
     <div className="flex min-h-dvh flex-col font-sans text-slate-100">
-      {/* Top Header */}
       <Header
         settings={settings}
         activeSubjects={activeSubjects}
@@ -84,82 +105,80 @@ function Shell() {
         cloudStatus={cloudStatus}
       />
 
-      {/* Main Container */}
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pb-24 pt-5 sm:px-6 md:gap-6 md:pb-10 md:pt-7 lg:px-8">
-        {/* Navigation Bar */}
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pb-24 pt-4 sm:px-6 md:gap-6 md:pb-10 md:pt-6 lg:px-8">
         <Navigation
           currentView={currentView}
           onViewChange={(viewId) => {
-            // Nav-bar entry starts fresh; deep links from syllabus/planner set
-            // their topic explicitly before switching the view.
             if (viewId === 'learning') setSelectedLessonTopicId(null)
+            if (viewId === 'practice') setPracticeTopicId(null)
             setCurrentView(viewId)
           }}
         />
 
-        {/* Dynamic Screen View */}
         <main className="flex-1">
-          {currentView === 'dashboard' && (
-            <Dashboard
-              onNavigate={(v) => setCurrentView(v)}
-              onOpenSubjectSelector={() => setSubjectSelectorOpen(true)}
-            />
-          )}
+          <Suspense fallback={<ScreenFallback />}>
+            {currentView === 'dashboard' && (
+              <Dashboard
+                onNavigate={setCurrentView}
+                onOpenSubjectSelector={() => setSubjectSelectorOpen(true)}
+                onOpenLesson={openLesson}
+                onOpenPractice={openPractice}
+              />
+            )}
 
-          {currentView === 'syllabus' && (
-            <SyllabusAssessment
-              onOpenTopicLesson={(topicId) => {
-                setSelectedLessonTopicId(topicId)
-                setCurrentView('learning')
-              }}
-            />
-          )}
+            {currentView === 'syllabus' && (
+              <SyllabusAssessment onOpenTopicLesson={openLesson} />
+            )}
 
-          {currentView === 'analysis' && (
-            <AIDiagnostic
-              onNavigateToSyllabus={() => setCurrentView('syllabus')}
-              onOpenLesson={(topicId) => {
-                setSelectedLessonTopicId(topicId)
-                setCurrentView('learning')
-              }}
-              onOpenAccount={() => setAccountOpen(true)}
-            />
-          )}
+            {currentView === 'learning' && (
+              <TopicLearningCentre
+                initialTopicId={selectedLessonTopicId}
+                onOpenAccount={() => setAccountOpen(true)}
+                onOpenPractice={openPractice}
+              />
+            )}
 
-          {currentView === 'planner' && (
-            <StudyPlanner
-              onOpenTopicLesson={(topicId) => {
-                setSelectedLessonTopicId(topicId)
-                setCurrentView('learning')
-              }}
-              onOpenAccount={() => setAccountOpen(true)}
-            />
-          )}
+            {currentView === 'practice' && (
+              <PracticeHub
+                initialTopicId={practiceTopicId}
+                onOpenLesson={openLesson}
+                onOpenCbt={() => setCurrentView('cbt')}
+              />
+            )}
 
-          {currentView === 'learning' && (
-            <TopicLearningCentre
-              initialTopicId={selectedLessonTopicId}
-              onOpenAccount={() => setAccountOpen(true)}
-            />
-          )}
+            {currentView === 'cbt' && (
+              <CBTMockExam
+                onNavigateToPlanner={() => setCurrentView('planner')}
+                onNavigateToLearning={() => setCurrentView('learning')}
+                onOpenPractice={() => openPractice()}
+              />
+            )}
 
-          {currentView === 'cbt' && (
-            <CBTMockExam
-              onNavigateToPlanner={() => setCurrentView('planner')}
-              onNavigateToLearning={() => setCurrentView('learning')}
-            />
-          )}
+            {currentView === 'planner' && (
+              <StudyPlanner
+                onOpenTopicLesson={openLesson}
+                onOpenAccount={() => setAccountOpen(true)}
+              />
+            )}
 
-          {currentView === 'analytics' && (
-            <AnalyticsDashboard
-              onNavigateToSyllabus={() => setCurrentView('syllabus')}
-              onNavigateToCBT={() => setCurrentView('cbt')}
-            />
-          )}
+            {currentView === 'analytics' && (
+              <AnalyticsDashboard
+                onNavigateToSyllabus={() => setCurrentView('syllabus')}
+                onNavigateToCBT={() => setCurrentView('cbt')}
+              />
+            )}
+
+            {currentView === 'analysis' && (
+              <AIDiagnostic
+                onNavigateToSyllabus={() => setCurrentView('syllabus')}
+                onOpenLesson={openLesson}
+                onOpenAccount={() => setAccountOpen(true)}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
 
-      {/* Onboarding Walkthrough Modal (opens automatically if not yet onboarded) */}
       <OnboardingModal
         isOpen={!settings.onboarded || onboardingOpen}
         initialSettings={settings}
@@ -170,7 +189,6 @@ function Shell() {
         }}
       />
 
-      {/* Four-Subject Selector Modal */}
       <SubjectSelectorModal
         isOpen={subjectSelectorOpen}
         currentSubjectIds={settings.selectedSubjectIds}
@@ -178,7 +196,6 @@ function Shell() {
         onSave={(newIds) => setSelectedSubjects(newIds)}
       />
 
-      {/* Account & Cloud Sync Modal */}
       <AccountModal
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
@@ -193,7 +210,6 @@ function Shell() {
         deleteCloudBackup={deleteCloudBackup}
       />
 
-      {/* Settings & Profile Modal */}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
