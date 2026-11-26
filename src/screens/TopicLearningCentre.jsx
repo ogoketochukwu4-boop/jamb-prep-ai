@@ -4,6 +4,13 @@ import { GET_SUBJECT_TOPICS, FULL_TOPIC_MAP } from '../data/fullSyllabus.js'
 import { getLessonForTopic } from '../data/lessonsData.js'
 import { normalizeTopicState, TOPIC_STATE_META } from '../lib/progress.js'
 import {
+  loadCloudResources,
+  mergeResources,
+  prefetchResources,
+  resourceTypeLabel,
+  staticResources,
+} from '../lib/resources.js'
+import {
   generateLesson,
   generateQuestions,
   loadCachedLesson,
@@ -80,6 +87,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onO
   const [aiRhymesBusy, setAiRhymesBusy] = useState(false)
   const [aiRhymesError, setAiRhymesError] = useState(null)
   const [cramExpanded, setCramExpanded] = useState({})
+  const [cloudResources, setCloudResources] = useState([])
 
   // Selected topic object
   const topic = FULL_TOPIC_MAP[selectedTopicId] || subjectTopics[0] || {
@@ -110,8 +118,32 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onO
     setQuizAnswers({})
   }, [topic.id, authUser?.id])
 
+  // Reviewed resources from Supabase. The static generated layer is bundled, so
+  // this effect only enriches the list — it never gates rendering.
+  useEffect(() => {
+    let cancelled = false
+    setCloudResources([])
+    loadCloudResources(topic.id)
+      .then((rows) => {
+        if (!cancelled) setCloudResources(rows)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [topic.id])
+
   const localLesson = useMemo(() => getLessonForTopic(topic), [topic])
   const lesson = aiLesson ? normalizeAiLesson(aiLesson) : localLesson
+  const resources = useMemo(
+    () =>
+      mergeResources({
+        curated: lesson?.resources || [],
+        cloud: cloudResources,
+        generated: staticResources(topic.id),
+      }),
+    [lesson, cloudResources, topic.id],
+  )
   const hasRhymes = Boolean(lesson?.rhymes?.length)
   const topicState = normalizeTopicState(topic.id, states[topic.id])
   const isUsingAiLesson = Boolean(aiLesson)
@@ -276,6 +308,7 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onO
                 <button
                   key={t.id}
                   type="button"
+                  onPointerDown={() => prefetchResources(t.id)}
                   onClick={() => {
                     setSelectedTopicId(t.id)
                     setQuizAnswers({})
@@ -879,26 +912,33 @@ export default function TopicLearningCentre({ initialTopicId, onOpenAccount, onO
           </section>
 
           {/* Verified Learning Resources */}
-          {lesson.resources && lesson.resources.length > 0 && (
+          {resources.length > 0 && (
             <section className="space-y-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
-              <h3 className="section-label">Verified learning resources</h3>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="section-label">Verified learning resources</h3>
+                <span className="text-xs text-slate-500">{resources.length} links</span>
+              </div>
               <div className="space-y-2">
-                {lesson.resources.map((res, rIdx) => (
+                {resources.map((res) => (
                   <a
-                    key={rIdx}
+                    key={res.id || res.url}
                     href={res.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 transition hover:border-white/20 hover:bg-white/[0.04]"
                   >
                     <div className="min-w-0">
                       <h4 className="truncate text-sm font-medium text-slate-200 transition group-hover:text-[#cfe3d8]">
                         {res.title}
                       </h4>
-                      <span className="text-xs text-slate-500">{res.source} · Verified URL</span>
+                      <span className="text-xs text-slate-500">
+                        {res.provider || res.source || 'External'} ·{' '}
+                        {resourceTypeLabel(res.type)}
+                        {res.durationMinutes ? ` · ${res.durationMinutes} min` : ''}
+                      </span>
                     </div>
                     <span className="shrink-0 text-xs font-medium text-slate-500 transition group-hover:text-slate-300">
-                      Open ↗
+                      {res.layer === 'generated' ? 'Search ↗' : 'Open ↗'}
                     </span>
                   </a>
                 ))}
