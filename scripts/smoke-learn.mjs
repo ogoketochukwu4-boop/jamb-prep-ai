@@ -44,7 +44,12 @@ try {
   for (const { label, props, expectSubject } of cases) {
     try {
       const html = render(props).replace(/<!--[\s\S]*?-->/g, '')
-      if (!html.includes('AI Topic Learning Centre')) throw new Error('screen header missing')
+      // The screen header has been renamed once already; accept either label so
+      // this smoke test fails on real render crashes, not on copy changes.
+      const headerLabels = ['Lessons &amp; worked examples', 'AI Topic Learning Centre']
+      if (!headerLabels.some((label) => html.includes(label))) {
+        throw new Error('screen header missing')
+      }
       if (expectSubject) {
         // Hero badge sits right before the topic id; sidebar header lists its topics.
         const topicId = props.initialTopicId
